@@ -145,7 +145,11 @@
                 <div id="amount-field"></div>
                 <div class="equiv">
                   <output id="estimate" aria-live="polite"></output>
-                  <select id="local" aria-label="Local currency"></select>
+                  <select
+                    id="local"
+                    title="Add a reference currency alongside USD and NGN"
+                    aria-label="Additional reference currency"
+                  ></select>
                 </div>
                 <div class="rate">
                   <a href="https://www.coingecko.com/en/coins/stellar">CoinGecko</a>
@@ -165,8 +169,19 @@
                 <div class="eyebrow stage">03　 /　 Delivery and deadline</div>
                 <p>
                   Choose one agreed file or text. The worker must send it separately and reveal its
-                  matching fingerprint before the deadline.
+                  matching fingerprint by the deadline.
                 </p>
+                <label for="delivery">What is being delivered?</label>
+                <input
+                  id="delivery"
+                  placeholder="For example, a final CSV export"
+                  maxlength="180"
+                  aria-describedby="delivery-note"
+                />
+                <small id="delivery-note"
+                  >Optional label for this review only. To record agreed wording, add job terms
+                  below.</small
+                >
                 <div id="milestones"></div>
                 <details id="advanced">
                   <summary>Optional terms, referee or more milestones</summary>
@@ -199,19 +214,24 @@
                     <div class="eyebrow">Total to lock</div>
                     <strong id="c-total"></strong>
                   </div>
-                  <button id="c-submit" class="cta">
-                    Preview payment
-                    <svg
-                      class="arr"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                      aria-hidden="true"
-                    >
-                      <path d="M4 20 20 4M4 4h16v16" />
-                    </svg>
-                  </button>
+                  <button id="review" class="cta">Review agreement →</button>
+                </div>
+                <div role="alert" id="form-error"></div>
+              </section>
+              <section id="agreement" class="paper" hidden>
+                <div class="review-top">
+                  <span class="pill">Stellar testnet · Review</span
+                  ><a href="#create" class="inline">Edit details</a>
+                </div>
+                <h2>Here’s what both sides are agreeing to.</h2>
+                <div id="summary-body"></div>
+                <p class="notice">
+                  Only test XLM moves. Check the network fee in Freighter before signing. It can
+                  exceed the payment.
+                </p>
+                <div class="checkout">
+                  <button class="cta" id="review-connect">Connect Freighter</button>
+                  <button class="inline" id="c-submit">Preview unsigned transaction</button>
                 </div>
                 <div id="c-out" role="status"></div>
               </section>
@@ -235,7 +255,7 @@
                 <div class="two">
                   <div>
                     <label for="a-latch">Job ID</label>
-                    <input id="a-latch" type="number" min="0" value="0" />
+                    <input id="a-latch" type="number" min="0" placeholder="Enter your job ID" />
                   </div>
                   <div id="ms-wrap">
                     <label for="a-ms">Milestone number (starts at 0)</label>

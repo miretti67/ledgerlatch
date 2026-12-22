@@ -19,6 +19,7 @@ const norm = (v) =>
 
 let wallet = null;
 let busy = false;
+let agreement = null;
 const f = window.freighterApi;
 const network = StellarSdk.Networks.TESTNET;
 const initial = "Preview transactions here or connect Freighter to sign on Stellar testnet.";
@@ -37,7 +38,11 @@ function walletUI() {
     ? wallet.slice(0, 6) + "…" + wallet.slice(-4)
     : "Disconnected";
   $("wallet-state").title = wallet || "";
-  $("c-submit").textContent = wallet ? "Lock payment" : "Preview payment";
+  $("review-connect").hidden = !!wallet;
+  $("c-submit").className = wallet ? "cta" : "inline";
+  $("c-submit").textContent = wallet
+    ? "Secure payment in Freighter"
+    : "Preview unsigned transaction";
   $("a-submit").textContent = wallet ? "Review in Freighter" : "Preview transaction";
   resetOutput();
 }
@@ -53,41 +58,44 @@ function lock(locked) {
   ))
     control.disabled = locked;
 }
-$("wallet-action").onclick = $("connect").onclick = async () => {
-  if (busy) return;
-  if (wallet) {
-    wallet = null;
-    walletUI();
-    status(initial);
-    return;
-  }
-  try {
-    lock(true);
-    status("Checking for Freighter…");
-    if (!f || !(await f.isConnected()).isConnected)
-      throw Error(
-        "Install the Freighter extension, select Testnet and try again. Unsigned previews are still available.",
-      );
-    const result = await f.requestAccess();
-    if (result.error || !StellarSdk.StrKey.isValidEd25519PublicKey(result.address))
-      throw Error(result.error?.message || "Wallet access was declined.");
-    await checkNetwork();
-    wallet = result.address;
-    walletUI();
-    status("Connected to Stellar testnet. Check each transaction in Freighter before signing.");
-  } catch (error) {
-    status(error.message, true);
-    $("status").scrollIntoView({ block: "nearest" });
-  } finally {
-    lock(false);
-  }
-};
+$("review-connect").onclick =
+  $("wallet-action").onclick =
+  $("connect").onclick =
+    async () => {
+      if (busy) return;
+      if (wallet) {
+        wallet = null;
+        walletUI();
+        status(initial);
+        return;
+      }
+      try {
+        lock(true);
+        status("Checking for Freighter…");
+        if (!f || !(await f.isConnected()).isConnected)
+          throw Error(
+            "Install the Freighter extension, select Testnet and try again. Unsigned previews are still available.",
+          );
+        const result = await f.requestAccess();
+        if (result.error || !StellarSdk.StrKey.isValidEd25519PublicKey(result.address))
+          throw Error(result.error?.message || "Wallet access was declined.");
+        await checkNetwork();
+        wallet = result.address;
+        walletUI();
+        status("Connected to Stellar testnet. Check each transaction in Freighter before signing.");
+      } catch (error) {
+        status(error.message, true);
+        $("status").scrollIntoView({ block: "nearest" });
+      } finally {
+        lock(false);
+      }
+    };
 walletUI();
 const actions = {
   proof: ["Worker · Reveal the agreed file or text digest.", "Deliverable text"],
   checkpoint: ["Worker · Record progress without releasing funds.", "Checkpoint text"],
   release: ["Anyone can trigger payment of every proven milestone to the worker."],
-  refund: ["Return expired, unproven funds to the funder."],
+  refund: ["Anyone can return expired, open payments to the payer."],
   dispute: [
     "Funder or worker · Raise a dispute for a milestone with a named arbiter.",
     "Evidence text",
@@ -117,23 +125,28 @@ function operation() {
 $("operation").onchange = operation;
 operation();
 function tab(focus = true) {
+  if (location.hash === "#review" && !agreement) history.replaceState(null, "", "#create");
   const route =
     location.hash.slice(1) ||
     (new URLSearchParams(location.search).has("amount") ? "create" : "start");
+  const reviewing = route === "review" && agreement !== null;
   const selected =
-    route === "receive"
-      ? "manage"
-      : ["create", "manage", "activity", "explore"].includes(route)
-        ? route
-        : "start";
+    route === "review"
+      ? "create"
+      : route === "receive"
+        ? "manage"
+        : ["create", "manage", "activity", "explore"].includes(route)
+          ? route
+          : "start";
   const intro = selected === "start" || selected === "explore";
   $("start").hidden = selected !== "start";
   $("explore").hidden = selected !== "explore";
   $("workspace").hidden = intro;
   $("restart").hidden = selected !== "explore";
-  $("connect").hidden = intro || selected !== "manage";
-  $("wallet-tools").hidden = selected !== "manage";
-  $("setup-help").hidden = selected !== "create";
+  $("agreement").hidden = !reviewing;
+  $("connect").hidden = !reviewing && selected !== "manage";
+  $("wallet-tools").hidden = !reviewing && selected !== "manage";
+  $("setup-help").hidden = reviewing || selected !== "create";
   if (route === "receive" && $("operation").value !== "proof") {
     $("operation").value = "proof";
     operation();
@@ -143,11 +156,13 @@ function tab(focus = true) {
       ? "Payment activity"
       : selected === "manage"
         ? "Manage a payment"
-        : "Let’s set up the agreement.";
+        : reviewing
+          ? "Review your agreement"
+          : "Let’s set up the agreement.";
   document.querySelectorAll("[data-tab]").forEach((b) => {
     const active = b.dataset.tab === selected;
     b.setAttribute("aria-pressed", String(active));
-    $(b.dataset.tab).hidden = !active;
+    $(b.dataset.tab).hidden = !active || reviewing;
   });
   if (selected === "activity" && !$("explorer").hasChildNodes()) refresh();
   if (focus) {
@@ -163,6 +178,8 @@ document.querySelectorAll("[data-tab]").forEach(
 );
 window.addEventListener("hashchange", () => tab());
 $("create").oninput = () => {
+  agreement = null;
+  $("form-error").replaceChildren();
   $("c-out").replaceChildren();
 };
 $("manage").oninput = () => {
@@ -265,11 +282,12 @@ const u64 = (n) => StellarSdk.nativeToScVal(BigInt(n), { type: "u64" });
 const u32 = (n) => StellarSdk.nativeToScVal(Number(n), { type: "u32" });
 const parseXlm = (s) => {
   const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(s).trim());
-  if (!m) throw new Error("bad amount " + s);
+  if (!m) throw new Error("Enter an XLM amount with up to seven decimal places.");
   return BigInt(m[1]) * 10000000n + BigInt((m[2] || "").padEnd(7, "0"));
 };
 
 function total() {
+  agreement = null;
   try {
     const sum = Array.from(document.querySelectorAll(".ms-amt")).reduce(
       (t, x) => t + parseXlm(x.value),
@@ -299,9 +317,9 @@ function addMs() {
  <div class="two"><label class="amt-label">Amount (XLM)<input class="ms-amt" inputmode="decimal" value="1"></label>
  <label>Days to submit proof<input class="ms-days" type="number" min="1" value="7"></label></div>
  <label>How did you agree on the file?<select class="ms-mode">
- <option value="outer">B · I reviewed a preview</option>
- <option value="file">A · I have the exact file</option>
- <option value="text">A · I have the exact text</option></select></label>
+ <option value="outer">I reviewed a preview</option>
+ <option value="file">I have the exact file</option>
+ <option value="text">I have the exact text</option></select></label>
  <label class="text-mode"><span class="ms-label">Paste the worker’s commitment</span><input class="ms-del" autocomplete="off" placeholder="64 characters from the worker"></label>
  <label class="file-mode" hidden>Exact agreed file<input class="ms-file" type="file"></label>
  <small class="helper"><a href="../ui/#file-check">Get a file commitment ↗</a>　Check the preview first. Start small.</small>`;
@@ -340,21 +358,29 @@ function addMs() {
 }
 $("add-ms").onclick = addMs;
 addMs();
-$("c-submit").onclick = async () => {
-  const out = $("c-out");
+$("review").onclick = async () => {
+  const out = $("form-error");
+  out.replaceChildren();
+  $("c-out").replaceChildren();
+  agreement = null;
   try {
     lock(true);
     const worker = $("c-worker").value.trim(),
       arb = $("c-arbiter").value.trim();
-    if (!/^G[A-Z2-7]{55}$/.test(worker)) throw new Error("worker must be a G… address");
-    if (arb && !/^G[A-Z2-7]{55}$/.test(arb))
-      throw new Error("arbiter must be a G… address or empty");
+    if (!StellarSdk.StrKey.isValidEd25519PublicKey(worker))
+      throw new Error("Enter the worker’s full Stellar address starting with G.");
+    if (arb && !StellarSdk.StrKey.isValidEd25519PublicKey(arb))
+      throw new Error("Enter a valid referee address starting with G or leave it blank.");
+    if (arb && arb === worker) throw Error("Choose a referee other than the worker.");
     const specs = [];
+    const rows = [];
+    const start = Math.floor(Date.now() / 1000);
+    let lastDeadline = 0;
     for (const el of document.querySelectorAll(".ms-group")) {
       const amount = parseXlm(
         (el.querySelector(".ms-amt") || document.querySelector("#amount-field input")).value,
       );
-      if (amount <= 0n) throw new Error("amounts must be positive");
+      if (amount <= 0n) throw new Error("Enter an amount greater than zero.");
       const value = el.querySelector(".ms-del").value;
       const isText = el.querySelector(".ms-mode").value === "text";
       const isFile = el.querySelector(".ms-mode").value === "file";
@@ -377,8 +403,20 @@ $("c-submit").onclick = async () => {
         throw Error("Use a distinct commitment for each milestone. A reveal can be reused.");
       const days = Number(el.querySelector(".ms-days").value);
       if (!Number.isSafeInteger(days) || days < 1)
-        throw new Error("deadline days must be positive");
-      const deadline = BigInt(Math.floor(Date.now() / 1000) + Math.round(days * 86400));
+        throw new Error("Use a whole number of days, starting at one.");
+      const deadline = BigInt(start + days * 86400);
+      if (deadline < lastDeadline)
+        throw Error("Each deadline must be on or after the previous one.");
+      lastDeadline = deadline;
+      const date = new Date(Number(deadline) * 1000);
+      if (!Number.isFinite(date.getTime())) throw Error("Choose a shorter deadline.");
+      const units = fmt(amount).replace(/\.?0+$/, "");
+      const source = isFile ? file.name : isText ? "Exact text" : "Worker’s file commitment";
+      rows.push(`<div class="review-item">
+       <strong>${units} XLM</strong><span class="estimate-note" data-xlm="${units}"></span>
+       <div>${esc(source)} · Due ${date.toISOString().slice(0, 19).replace("T", " ")} UTC</div>
+       <details><summary>Proof details</summary>${isText ? "<pre>" + esc(value) + "</pre>" : ""}
+       File commitment <code>${hex(commitment)}</code></details></div>`);
       specs.push(
         StellarSdk.xdr.ScVal.scvMap([
           new StellarSdk.xdr.ScMapEntry({
@@ -397,7 +435,6 @@ $("c-submit").onclick = async () => {
       );
     }
     const args = [
-      addr(wallet || READ_SOURCE),
       addr(worker),
       addr(NATIVE_SAC),
       StellarSdk.xdr.ScVal.scvVec(specs),
@@ -405,9 +442,46 @@ $("c-submit").onclick = async () => {
     ];
     const terms = $("terms").value;
     if (terms.trim()) args.push(StellarSdk.nativeToScVal(await sha256(terms), { type: "bytes" }));
-    await submit(out, terms.trim() ? "create_with_terms" : "create_milestone_latch", args);
+    // Keep the exact arguments, including UTC deadlines, between review and wallet connection.
+    agreement = {
+      method: terms.trim() ? "create_with_terms" : "create_milestone_latch",
+      args,
+      worker,
+      arb,
+      expires: StellarSdk.scValToNative(specs[0]).deadline,
+    };
+    const description = $("delivery").value.trim();
+    $("summary-body").innerHTML = `
+      <div class="due"><strong>${esc($("c-total").textContent)}</strong>
+      <span class="estimate-note" data-xlm="${esc($("c-total").textContent.split(" ")[0])}"></span>
+      <small>CoinGecko · <span data-rate></span></small></div>
+      <dl><dt>Pay to</dt><dd><code>${esc(worker)}</code></dd>
+      <dt>Delivery</dt><dd>${description ? esc(description) + " · Local label" : "Agreed work"}
+      ${rows.join("")}</dd>
+      ${terms.trim() ? "<dt>Job terms</dt><dd class='terms-copy'>" + esc(terms) + "</dd>" : ""}
+      <dt>Payment rule</dt><dd>When the worker reveals the matching fingerprint, anyone can release payment. This closes disputes. Check the actual file separately.</dd>
+      <dt>Missed deadline</dt><dd>Anyone can return an expired, open payment to you.</dd>
+      <dt>Disputes</dt><dd>${arb ? "Either party can dispute an open milestone by its deadline. After seven days without a ruling, anyone can trigger a 50/50 split. You receive any odd stroop.<br>Referee <code>" + esc(arb) + "</code>" : "No referee selected. Neither side can open a dispute."}</dd></dl>`;
+    showEstimate();
+    location.hash = "review";
   } catch (e) {
     out.innerHTML = "<div class='banner bad'><strong>" + esc(e.message) + "</strong></div>";
+  } finally {
+    lock(false);
+  }
+};
+$("c-submit").onclick = async () => {
+  const out = $("c-out");
+  if (!agreement || busy || $("agreement").hidden) return;
+  try {
+    lock(true);
+    if (wallet === agreement.worker || wallet === agreement.arb)
+      throw Error("The payer, worker and referee must have separate accounts.");
+    if (agreement.expires <= Math.floor(Date.now() / 1000))
+      throw Error("The deadline has passed. Edit your agreement and review it again.");
+    await submit(out, agreement.method, [addr(wallet || READ_SOURCE), ...agreement.args]);
+  } catch (e) {
+    out.innerHTML = "<div class='banner bad'>" + esc(e.message) + "</div>";
   } finally {
     lock(false);
   }
@@ -420,7 +494,7 @@ $("a-submit").onclick = async () => {
       act = $("operation").value;
     lock(true);
     if (!$("a-latch").value || latch < 0n || latch > 18446744073709551615n)
-      throw Error("Enter a valid escrow ID.");
+      throw Error("Enter a valid job ID.");
     if (!$("ms-wrap").hidden && (!$("a-ms").value || !Number.isInteger(ms) || ms < 0 || ms > 9))
       throw Error("Milestone index must be 0–9.");
     const file = act === "proof" && $("a-file").files[0];

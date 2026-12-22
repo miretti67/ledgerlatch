@@ -803,3 +803,96 @@ main h1[tabindex]:focus {
     margin-left: 0;
   }
 }
+.review-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+.review-top .pill {
+  border-color: #bcc1b7;
+}
+#agreement h2 {
+  max-width: 21ch;
+  font-size: clamp(29px, 3.2vw, 50px);
+}
+#agreement .due {
+  margin: 28px 0;
+  background: #eaeae2;
+  padding: 24px;
+  border-radius: 18px;
+}
+.due strong {
+  font-size: clamp(32px, 3vw, 48px);
+  font-weight: 520;
+  line-height: 1.24;
+  letter-spacing: -0.055em;
+  overflow-wrap: anywhere;
+}
+.due .estimate-note {
+  font-size: 17px;
+  margin: 6px 0;
+}
+#summary-body dl {
+  display: grid;
+  grid-template-columns: 25% minmax(0, 1fr);
+  gap: 20px 10px;
+  line-height: 1.5;
+}
+#summary-body dt {
+  font-weight: 570;
+}
+#summary-body dd {
+  margin: 0;
+  color: #484d46;
+  overflow-wrap: anywhere;
+}
+#summary-body details {
+  margin-top: 9px;
+  border: 0;
+  padding: 0;
+}
+#summary-body summary {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+  justify-content: flex-start;
+  gap: 12px;
+}
+.review-item {
+  margin-top: 8px;
+}
+.review-item + .review-item {
+  padding-top: 12px;
+  border-top: 1px solid #c9cbc7;
+}
+.terms-copy {
+  white-space: pre-wrap;
+}
+#agreement .checkout {
+  justify-content: flex-start;
+  gap: 24px;
+}
+#agreement .checkout .inline {
+  font-size: 15px;
+}
+#agreement .notice {
+  max-width: 65ch;
+}
+@media (max-width: 720px) {
+  #summary-body dl {
+    display: block;
+  }
+  #summary-body dt {
+    margin-top: 18px;
+  }
+  #summary-body dd {
+    margin-top: 5px;
+  }
+  #agreement .checkout {
+    align-items: center;
+  }
+  .review-top .inline {
+    font-size: 14px;
+  }
+}
