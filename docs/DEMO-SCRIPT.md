@@ -1,45 +1,14 @@
-# LedgerLatch — demo video script (75 seconds)
+# LedgerLatch / screen-only demo
 
-Status: **local draft. Nothing uploaded.** Structure follows the Codex
-design round: verifiable outcomes first, feature tour last. Rivals in this
-hackathon ship 74–90s videos with a live-demo segment and a test segment;
-this matches that bar and beats it on one axis — every number on screen is
-recomputed live in the browser, not narrated over a recording.
+After publication, open [the site](https://miretti67.github.io/ledgerlatch/) and use the C6 Release assets. Use real testnet state and label unsigned previews.
 
-## Rules
+| Time | Screen | Voiceover |
+|---|---|---|
+| 0–8 s | Landing page | One agent needs a specific file. Another has it ready. Can they settle a job without waiting for someone to approve payment? |
+| 8–20 s | Preview one milestone in the app | One payer locks test XLM for one worker. They agree on a deadline and a commitment, the hash of the file’s hash. Dollar and naira amounts are estimates. This preview is unsigned. |
+| 20–34 s | [Proof #5](https://miretti67.github.io/ledgerlatch/ui/?receipt=5) | Here’s a recorded milestone on Stellar testnet. The worker reveals the inner hash. The contract hashes it again. Copying the public commitment fails. |
+| 34–45 s | [Release transaction](https://stellar.expert/explorer/testnet/tx/25f97efcc2be82f4acab3e346c938f31cd83fdcdb4379ad388730975b277751f) | Once the reveal matches, anyone can trigger release to the named worker. This CSV job paid twenty test XLM. |
+| 45–59 s | Select examples/agent/export.csv and compare | The link verifies a digest. File delivery is separate. The buyer checks the received file here. People still judge quality. |
+| 59–70 s | Verifier PASS and end card | Anyone can recompute all six linked receipts without a wallet. LedgerLatch. One job. One proof. One release. |
 
-- Real on-chain: verifier fetch + PASS, latch A/B/C outcomes and amounts,
-  proof-hash match, `cargo test` output. Screen graphics may highlight,
-  zoom and caption — never fabricate a hash, status or balance.
-- Say "testnet" in the first 10 seconds and on the end card.
-- Say plainly that create/prove signing is not wired in this build
-  (unsigned preview). Honesty here is a feature; judges punish fake flows.
-- Captions burned in (many judges watch muted). Voiceover lines below are
-  written for TTS or a human read at ~150 wpm.
-
-## Shot list
-
-| Time | Shot (exact on-screen action) | Voiceover | Caption |
-|---|---|---|---|
-| 0–6s | Banner/title card. Mark animates: bolt slides into keeper, diamonds light in sequence. | "LedgerLatch. Milestone escrow on Stellar — payment releases only when the proof hash matches." | LedgerLatch · Stellar testnet |
-| 6–16s | Live UI hero → click **Fetch state & verify chain** → PASS banner lands, head hash highlighted. Real RPC fetch, no cut. | "This is the live contract on testnet. The page reads it over RPC and recomputes every receipt link in the browser. Five receipts. Chain verified." | Live testnet · chain recomputed in-browser · PASS |
-| 16–34s | Scroll to latch explorer. Cards A, B, C highlighted in turn; amounts and destinations zoomed. | "Three latches, three endings. A: two milestones proven, six plus four XLM paid to the worker. B: deadline passed unproven, five XLM back to the funder. C: disputed, arbiter split two-point-one to the worker, zero-point-nine to the funder." | A released 10 XLM → worker · B refunded 5 XLM → funder · C split 2.1 / 0.9 |
-| 34–48s | Receipt chain row → proof receipt for latch A; commitment vs SHA-256 of submitted hash side by side, match highlighted. Wrong-hash rule stated. | "Preview, then lock a portion against the hash of the file’s hash. The worker reveals the inner hash. Copying the public commitment fails. A match enables payout." | Wrong hash = rejected, nothing recorded · payout is permissionless |
-| 48–59s | Create/prove builders: type deliverable, click **Preview proof transaction**, unsigned XDR appears with its warning label. | "Files travel separately. Check the received file against its proof receipt. People judge quality. The verifier only previews transactions. Sign in the app." | Unsigned preview · nothing sent |
-| 59–68s | Terminal: `cargo test` → 44 passed. Unedited result line held for 2s. | "Forty-four unit tests cover partial release, refund, dispute splits, and the chain itself." | cargo test · 44/44 |
-| 68–75s | End card: mark, headline, contract ID, repo + live verifier entry point, "Stellar testnet" pill. | "LedgerLatch. Check the reveals and rulings on Stellar testnet. Verify it yourself." | Verify it yourself · testnet contract CAO7KF4M…2YF6 |
-
-## Production notes
-
-- Record UI at 1440×900 or larger, browser zoom 110–125%, dark UI as-is.
-- The verifier fetch takes a few seconds over RPC — keep it in real time
-  (it's the credibility beat); fill with the voiceover line, don't cut.
-- Motion: bolt-slide logo sting (0.6s), diamond chain lighting left→right
-  on the end card, gentle push-ins on cards. No stock footage, no AI
-  imagery, no music with lyrics; a quiet pulse/ambient bed under VO.
-- First-draft render (slides + captions, no VO) is assembled locally from
-  the banner/UI screenshots for timing review; final cut should replace
-  the UI stills with the live screen recording above and add VO (parent
-  can generate TTS from the lines in this file, or record human VO).
-- Export: 1920×1080 MP4 (H.264), captions burned in + sidecar text from
-  the Caption column. Thumbnail = banner crop with PASS banner visible.
+End card · Stellar testnet · `CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC` · github.com/miretti67/ledgerlatch

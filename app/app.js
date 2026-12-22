@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const CONTRACT = "CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6";
+const CONTRACT = "CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC";
 const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const RPC = "https://soroban-testnet.stellar.org";
 const READ_SOURCE = "GDZBBNC765LJB5CFVP2MED2IZTL4XLHGYRD2J2PVLECIHREWELGGT2EH";
@@ -34,7 +34,7 @@ function walletUI() {
   $("wallet-action").textContent = wallet ? "Disconnect wallet" : "Connect Freighter";
   $("wallet-state").textContent = wallet ? wallet.slice(0, 6) + "…" + wallet.slice(-4) : "Disconnected";
   $("wallet-state").title = wallet || "";
-  $("c-submit").textContent = wallet ? "Create escrow" : "Preview escrow";
+  $("c-submit").textContent = wallet ? "Lock payment" : "Preview payment";
   $("a-submit").textContent = wallet ? "Review in Freighter" : "Preview transaction";
   resetOutput();
 }
@@ -86,6 +86,9 @@ const actions = {
   release: ["Anyone can trigger payment of every proven milestone to the worker."],
   refund: ["Return expired, unproven funds to the funder."],
   dispute: ["Funder or worker · Raise a dispute for a milestone with a named arbiter.", "Evidence text"],
+  timeout: [
+    "Anyone · Split a disputed payment equally seven days after the dispute opened. An odd stroop goes to the payer.",
+  ],
   resolve: ["Arbiter · Divide the disputed milestone between the worker and funder.", "Ruling text"],
 };
 function operation() {
@@ -98,7 +101,7 @@ function operation() {
   $("proof-file").hidden = key !== "proof";
   $("a-text").placeholder = label || "";
   $("text-wrap").hidden = !label;
-  $("ms-wrap").hidden = !["proof", "dispute", "resolve"].includes(key);
+  $("ms-wrap").hidden = !["proof", "dispute", "resolve", "timeout"].includes(key);
   $("share").hidden = key !== "resolve";
   $("a-out").replaceChildren();
 }
@@ -164,6 +167,20 @@ async function submit(out, method, args) {
     const current = await f.getAddress();
     if (current.error || current.address !== wallet)
       throw Error("The wallet account changed. Disconnect and reconnect.");
+    if (!["create_milestone_latch", "create_with_terms"].includes(method)) {
+      const id = StellarSdk.scValToNative(
+        args[["release", "refund", "timeout_dispute"].includes(method) ? 0 : 1],
+      );
+      const target = await readContract(
+        server,
+        CONTRACT,
+        await server.getAccount(READ_SOURCE),
+        "get_latch",
+        u64(id),
+      );
+      if (!target || String(target.token) !== NATIVE_SAC)
+        throw Error("Select a funded native XLM escrow on this testnet contract.");
+    }
     let tx = await buildTx(wallet, method, args);
     tx = await server.prepareTransaction(tx);
     out.innerHTML =
@@ -216,21 +233,24 @@ const parseXlm = (s) => {
 };
 
 function total() {
-  const sum = Array.from(document.querySelectorAll(".ms-amt")).reduce((t, x) => {
-    try {
-      return t + parseXlm(x.value);
-    } catch {
-      return t;
-    }
-  }, 0n);
-  $("c-total").textContent = fmt(sum).replace(/0+$/, "").replace(/\.$/, "") + " XLM";
+  try {
+    const sum = Array.from(document.querySelectorAll(".ms-amt")).reduce(
+      (t, x) => t + parseXlm(x.value),
+      0n,
+    );
+    $("c-total").textContent = fmt(sum).replace(/0+$/, "").replace(/\.$/, "") + " XLM";
+  } catch {
+    $("c-total").textContent = "—";
+  }
+  if (window.showEstimate) window.showEstimate();
   $("add-ms").hidden = $("milestones").childElementCount >= 10;
   $("c-out").replaceChildren();
 }
 function numberRows() {
   document.querySelectorAll(".ms-group").forEach((row, i) => {
     row.querySelector("strong").textContent = "Milestone " + (i + 1);
-    row.querySelector("button").hidden = $("milestones").childElementCount === 1;
+    row.querySelector("button").hidden = i === 0;
+    row.querySelector(".ms-heading").hidden = $("milestones").childElementCount === 1;
   });
   total();
 }
@@ -239,12 +259,33 @@ function addMs() {
   const d = document.createElement("div");
   d.className = "ms-group";
   d.innerHTML = `<div class="ms-heading"><strong></strong><button type="button">Remove</button></div>
- <div class="two"><label>Amount (XLM)<input class="ms-amt" inputmode="decimal" value="1"></label>
- <label>Deadline (days from now)<input class="ms-days" type="number" min="1" value="7"></label></div>
- <label>Commitment source<select class="ms-mode"><option value="outer">Public commitment from worker</option><option value="text">Exact deliverable text</option></select></label>
- <label><span class="ms-label">Public commitment · SHA-256 of the file hash</span><input class="ms-del" autocomplete="off" placeholder="64 hexadecimal characters"></label>`;
+ <div class="two"><label class="amt-label">Amount (XLM)<input class="ms-amt" inputmode="decimal" value="1"></label>
+ <label>Days to submit proof<input class="ms-days" type="number" min="1" value="7"></label></div>
+ <label>How did you agree on the file?<select class="ms-mode">
+ <option value="outer">B · I reviewed a preview</option>
+ <option value="file">A · I have the exact file</option>
+ <option value="text">A · I have the exact text</option></select></label>
+ <label class="text-mode"><span class="ms-label">Paste the worker’s commitment</span><input class="ms-del" autocomplete="off" placeholder="64 characters from the worker"></label>
+ <label class="file-mode" hidden>Exact agreed file<input class="ms-file" type="file"></label>
+ <small class="helper"><a href="../ui/#file-check">Get a file commitment ↗</a>　Check the preview first. Start small.</small>`;
+  if (!$("milestones").childElementCount) {
+    const amount = new URLSearchParams(location.search).get("amount");
+    const input = d.querySelector(".ms-amt");
+    input.value = amount === null ? "20" : /^\d{1,12}(?:\.\d{1,7})?$/.test(amount) ? amount : "";
+    const holder = document.createElement("div");
+    holder.className = "amount-box";
+    input.setAttribute("aria-label", "Amount to lock in XLM");
+    holder.append(input);
+    holder.insertAdjacentHTML("beforeend", "<span>XLM</span>");
+    $("amount-field").append(holder);
+    d.querySelector(".amt-label").remove();
+  }
   d.querySelector(".ms-mode").onchange = (event) => {
     const text = event.target.value === "text";
+    d.querySelector(".file-mode").hidden = event.target.value !== "file";
+    d.querySelector(".text-mode").hidden = event.target.value === "file";
+    d.querySelector(".helper").hidden = event.target.value !== "outer";
+    d.querySelector(".ms-file").value = "";
     const input = d.querySelector(".ms-del");
     input.value = "";
     input.placeholder = text ? "Exact text to hash twice locally" : "64 hexadecimal characters";
@@ -257,7 +298,7 @@ function addMs() {
     d.remove();
     numberRows();
   };
-  d.querySelector(".ms-amt").oninput = total;
+  (d.querySelector(".ms-amt") || document.querySelector("#amount-field input")).oninput = total;
   numberRows();
 }
 $("add-ms").onclick = addMs;
@@ -272,16 +313,23 @@ $("c-submit").onclick = async () => {
     if (arb && !/^G[A-Z2-7]{55}$/.test(arb)) throw new Error("arbiter must be a G… address or empty");
     const specs = [];
     for (const el of document.querySelectorAll(".ms-group")) {
-      const amount = parseXlm(el.querySelector(".ms-amt").value);
+      const amount = parseXlm(
+        (el.querySelector(".ms-amt") || document.querySelector("#amount-field input")).value,
+      );
       if (amount <= 0n) throw new Error("amounts must be positive");
       const value = el.querySelector(".ms-del").value;
       const isText = el.querySelector(".ms-mode").value === "text";
-      if (!value.trim()) throw Error("Provide a commitment or text for every milestone.");
-      if (!isText && !/^[0-9a-f]{64}$/i.test(value.trim()))
+      const isFile = el.querySelector(".ms-mode").value === "file";
+      const file = el.querySelector(".ms-file").files[0];
+      if (isFile && !file) throw Error("Choose the agreed file.");
+      if (!isFile && !value.trim()) throw Error("Provide a commitment or text for every milestone.");
+      if (!isFile && !isText && !/^[0-9a-f]{64}$/i.test(value.trim()))
         throw Error("A public commitment must contain 64 hexadecimal characters.");
-      const commitment = isText
-        ? await digest(await sha256(value))
-        : Uint8Array.from(value.trim().match(/../g), (pair) => parseInt(pair, 16));
+      const commitment = isFile
+        ? await digest(await digest(await file.arrayBuffer()))
+        : isText
+          ? await digest(await sha256(value))
+          : Uint8Array.from(value.trim().match(/../g), (pair) => parseInt(pair, 16));
       if (specs.some((spec) => hex(StellarSdk.scValToNative(spec).proof_commitment) === hex(commitment)))
         throw Error("Use a distinct commitment for each milestone. A reveal can be reused.");
       const days = Number(el.querySelector(".ms-days").value);
@@ -311,7 +359,9 @@ $("c-submit").onclick = async () => {
       StellarSdk.xdr.ScVal.scvVec(specs),
       arb ? addr(arb) : StellarSdk.xdr.ScVal.scvVoid(),
     ];
-    await submit(out, "create_milestone_latch", args);
+    const terms = $("terms").value;
+    if (terms.trim()) args.push(StellarSdk.nativeToScVal(await sha256(terms), { type: "bytes" }));
+    await submit(out, terms.trim() ? "create_with_terms" : "create_milestone_latch", args);
   } catch (e) {
     out.innerHTML = "<div class='banner bad'><strong>" + esc(e.message) + "</strong></div>";
   } finally {
@@ -346,6 +396,7 @@ $("a-submit").onclick = async () => {
         "submit_checkpoint",
         [addr(me), u64(latch), StellarSdk.nativeToScVal(hash, { type: "bytes" })],
       ],
+      timeout: ["timeout_dispute", [u64(latch), u32(ms)]],
       release: ["release", [u64(latch)]],
       refund: ["refund", [u64(latch)]],
       dispute: [
@@ -371,18 +422,14 @@ $("a-submit").onclick = async () => {
   }
 };
 // explorer + chain verify (read-only)
-async function callView(method, ...args) {
-  const tx = await buildTx(READ_SOURCE, method, args);
-  const sim = await server.simulateTransaction(tx);
-  if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(method + ": " + sim.error);
-  return StellarSdk.scValToNative(sim.result.retval);
-}
 async function refresh() {
   if ($("refresh").disabled) return;
   $("refresh").disabled = true;
   const out = $("explorer");
   out.innerHTML = "<p class='mut'>Fetching from testnet RPC…</p>";
   try {
+    const account = await readWithRetry(() => server.getAccount(READ_SOURCE));
+    const callView = (method, ...args) => readContract(server, CONTRACT, account, method, ...args);
     const lc = Number(await callView("latch_count")),
       rc = Number(await callView("receipt_count"));
     if (lc > 10000 || rc > 10000) throw Error("Too many entries to verify in browser.");
@@ -390,7 +437,7 @@ async function refresh() {
     let rows = "",
       prev = new Uint8Array(32),
       chainOk = true;
-    const KIND = { Checkpoint: 0, Proof: 1, Dispute: 2, Resolution: 3 };
+    const KIND = { Checkpoint: 0, Proof: 1, Dispute: 2, Resolution: 3, Timeout: 4 };
     const latches = [];
     for (let i = 0; i < lc; i++) latches.push(await callView("get_latch", u64(i)));
     for (let i = 0; i < rc; i++) {
@@ -425,14 +472,17 @@ async function refresh() {
       )
         chainOk = false;
       prev = new Uint8Array(r.receipt_hash);
-      rows += `<tr><td>${i}</td><td>${esc(norm(r.kind))}</td><td>escrow ${esc(r.latch_id)}${r.milestone_index == null ? "" : " · ms " + esc(r.milestone_index)}</td><td class="mono">${esc(hex(r.receipt_hash).slice(0, 12))}…</td></tr>`;
+      rows += `<tr><td>${i}</td><td>${norm(r.kind) === "Proof" ? `<a href="../ui/?receipt=${i}">Proof #${i} ↗</a>` : esc(norm(r.kind))}</td><td>escrow ${esc(r.latch_id)}${r.milestone_index == null ? "" : " · ms " + esc(r.milestone_index)}</td><td class="mono">${esc(hex(r.receipt_hash).slice(0, 12))}…</td></tr>`;
     }
     if (hex(prev) !== head) chainOk = false;
     let latchRows = "";
     for (let i = 0; i < lc; i++) {
       const l = latches[i];
       const ms = l.milestones
-        .map((m, j) => `ms${j}: ${fmt(m.amount)} XLM — <strong>${esc(norm(m.status))}</strong>`)
+        .map(
+          (m, j) =>
+            `ms${j}: ${String(l.token) === NATIVE_SAC ? fmt(m.amount) + " XLM" : esc(String(m.amount)) + " raw units · " + esc(String(l.token))} — <strong>${esc(norm(m.status))}</strong>`,
+        )
         .join("<br>");
       latchRows += `<tr><td><strong>${i}</strong></td><td class="mono">${esc(String(l.funder).slice(0, 6))}… → ${esc(String(l.worker).slice(0, 6))}…</td><td>${ms}</td></tr>`;
     }

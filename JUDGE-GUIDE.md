@@ -1,97 +1,58 @@
-# Judge guide — verify LedgerLatch in ~2 minutes
+# Verify a LedgerLatch payment in two minutes
 
-Stellar Hacks: Full Orbit submission (BUIDL
-[dorahacks.io/build/55919](https://dorahacks.io/build/55919)), built during
-the hackathon, solo. Everything below is on **Stellar testnet** — no real
-funds, no wallet or sign-in needed to verify.
+**One payer, one worker, one CSV export.** The payer locked 20 test XLM.
+The worker revealed a matching digest and triggered payment. Both accounts
+ran through the Stellar SDK in [one script](agent_job.py).
 
-## 1. The deployed contract (30 seconds)
+## Check the evidence
 
-- Contract ID: `CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6`
-- Explorer: https://stellar.expert/explorer/testnet/contract/CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6
+1. Run `python3 -m http.server 8080 --bind 127.0.0.1` in this checkout.
+   Open [proof #5](http://localhost:8080/ui/?receipt=5). The verifier reads
+   Stellar testnet without a wallet. The app and overview are at
+   [/app/](http://localhost:8080/app/) and [/](http://localhost:8080/).
+2. Look for **PASS**, **20 XLM · Released**, latch D, milestone 0.
+   The verifier checks SHA-256 of the 32 raw reveal bytes against the public
+   commitment and recomputes the linked receipts. Copying the commitment
+   itself fails. The chain records proofs separately from transfers.
+3. Compare the [lock](https://stellar.expert/explorer/testnet/tx/0b7da9321fd6893218d53c6329d61ffc2ba07ecc05f1c2d0de5b696521e28f28), [reveal](https://stellar.expert/explorer/testnet/tx/c03fa2184c76132026a420d9396ce201a169943d56886a8c65deebd3c28ec5b7) and [release](https://stellar.expert/explorer/testnet/tx/25f97efcc2be82f4acab3e346c938f31cd83fdcdb4379ad388730975b277751f)
+   on Stellar Expert. Select **Check my file** and use
+   [the original CSV](examples/agent/export.csv). Comparison runs locally.
+   Changing even a newline changes the digest.
+4. Check [the recorded latch](examples/agent/agent-output.json). Its terms
+   hash binds [these bytes](examples/agent/terms.txt). It cannot establish
+   that the worker agreed.
 
-The recorded demo run on that contract exercised **every settlement path**:
+## Testnet record
 
-| Latch | Setup | Outcome |
-|---|---|---|
-| A | 2 milestones, 6 + 4 XLM | checkpoint → prove milestone 0 → **partial release 6 XLM** → prove milestone 1 → **release 4 XLM** (Released/Released) |
-| B | 1 milestone, 5 XLM, no proof | deadline passed unproven → **Refunded** to funder |
-| C | 1 milestone, 3 XLM, arbiter named | disputed → arbiter split **70/30** (2.1 XLM worker / 0.9 XLM funder), status Resolved |
+[Deployment](https://stellar.expert/explorer/testnet/tx/70d2274ada66d9242d8328892e9884cc6d28b06bc7ca27f31c206e44b7dff29d) returned
+[`CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC`](https://stellar.expert/explorer/testnet/contract/CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC)
+in ledger 6,384,559. The on-chain WASM hash matched the local build,
+`fe66e06b0d24fe763654a775b7ed857737e7bc69c034f53cda1fea55b71c86c3`.
 
-Full transaction table: README "Testnet deployment" section;
-machine-readable record (tx hashes + final state): `demo-output.json`.
+| Latch | Test XLM | State |
+|---|---:|---|
+| A | 6 + 4 | Released in two calls |
+| B | 5 | Expired and refunded |
+| C | 3 | Referee paid 2.1 to worker and 0.9 to payer |
+| D | 20 | One proof and one release |
 
-## 2. Recompute the receipt chain yourself (1 minute)
+[The first run](demo-output.json) recorded five receipts. Job D brought
+the count to six and the head to `40eac454ff1654164e3aad5bc0338cff5a73d638409c8e943474f407cffc889b`.
+Later jobs can extend the chain. RPC reads require a reachable testnet
+and live ledger entries. For an offline check, run `python3 verify_demo.py`.
 
-```bash
-python3 -m http.server -d ui 8080   # then open http://localhost:8080
-```
+## Check the rules
 
-Use the review branch `design/ledgerlatch-review` locally. Pages serves
-main and still points at the superseded contract. Use HTTPS or localhost.
+Run `cargo test --locked` for the 49 Rust tests. These include rejected
+copies of the public commitment, wrong reveals, successful matches, refunds,
+arbitration and the timeout boundary. The tests advance ledger time. The
+recorded referee ruled before the cutoff. After seven days anyone can submit
+the fallback transaction and split disputed funds equally, rounding any
+odd stroop to the payer.
 
-The contract ID is prefilled. Click **Fetch state & verify chain**. The page
-reads latch/receipt state via Soroban RPC simulation (read-only) and
-recomputes every link in your browser:
-`receipt_hash = SHA-256(prev_hash ‖ latch_id ‖ kind ‖ milestone ‖ worker_bps ‖ hash ‖ timestamp)`.
-
-**Expected result (abridged):**
-
-> PASS — Chain integrity verified: 5 receipt(s)… latch A milestones
-> Released/Released, latch B Refunded, latch C Resolved as advertised
-
-**Expected chain head hash:**
-`01c6ae3825bc0d1cdfc2dbfcd7ffba0b6a1e805fdb91a238aee35774a2940ef4`
-(short form `01c6ae38…0ef4`). If the banner or head differs, something is
-worth checking. New activity can extend the chain. Receipt 4 (zero-based)
-must always match the recorded head above. Each Proof receipt stores h,
-and the verifier compares SHA-256 of those 32 bytes with the milestone
-commitment. To try the file check, save the exact UTF-8 text
-`ledgerlatch demo milestone 0: draft deliverable v1` with no trailing
-newline. Compare it locally against receipt 1’s submitted hash.
-
-## 3. Run the tests / rerun the demo
-
-Prerequisites: Rust ≥ 1.91 (tests run on host), Stellar CLI ≥ 30 only for
-building the wasm / rerunning the demo.
-
-```bash
-cargo test                  # 44 unit tests, expect 44 passed / 0 failed
-python3 verify_demo.py      # offline recording consistency, independent of RPC
-rustup target add wasm32v1-none
-stellar contract build      # -> target/wasm32v1-none/release/ledgerlatch.wasm
-pip install -r requirements.txt
-python3 demo.py --out demo-output.local.json   # fresh testnet lifecycle, new contract
-```
-
-The test suite attacks the contract, not just the happy path: wrong-hash
-rejection, double payout, proven milestone cannot be refunded, dispute
-after expiry / on a proven milestone, fee-on-transfer funding rollback,
-unmocked authorization, bps edge cases (0, 10000, tiny amounts, overflow),
-checkpoint cap, mixed disputed+expired+proven settlement. See
-`src/test.rs` and the review trail in `ROUNDS.md`.
-
-## 4. Feature map vs judging criteria
-
-| Criterion | What to look at |
-|---|---|
-| **Working product (30)** | Live testnet contract above; all three settlement paths (partial release, refund, arbiter dispute split) executed with recorded tx hashes; verifier UI recomputes the chain from RPC in-browser; `cargo test` 44/44; CI badge in README; demo script reruns the whole lifecycle on a fresh contract. |
-| **Innovation (25)** | A public commitment C equals SHA-256 of a file digest h. Submitting C verbatim fails. Revealing h enables permissionless release. The linked log binds each proof, checkpoint, dispute and ruling, including the split in basis points. |
-| **Market fit (25)** | A small agency previews finished exports and funds a portion per version. Delivery remains separate. The buyer checks the received bytes against the proof receipt. |
-| **Code quality (20)** | 44 adversarial tests incl. unmocked-auth and fee-on-transfer rollback; overflow-safe bps math; balance-delta funding check; storage TTL handling with permissionless bumps; events for indexers; MIT `LICENSE`; CI on every push/PR; `ROUNDS.md` documents the review rounds and what was accepted/rejected. |
-
-## Honest limits (also in README)
-
-- A reveal proves knowledge of the digest. It cannot establish possession
-  or delivery of the file. Humans assess quality. A named arbiter can
-  settle a dispute raised before proof while the milestone is still open
-  and on time. No timeout forces the arbiter to respond.
-- Testnet only, unaudited, no users yet. The demo escrows native XLM; the
-  contract accepts any Stellar Asset Contract token, and README
-  "Tokens / USDC" spells out the testnet-USDC route (trustline, derive the
-  testnet SAC address, 7-decimal units) — but no stablecoin latch is
-  recorded, and the XLM demo does not prove the USDC trustline/funding flow.
-- The verifier stays read-only with unsigned create/proof previews.
-  To create and manage escrows, serve the repo root and visit `/app/`.
-  Connect Freighter on Stellar testnet to sign. Disconnected previews
-  are unsigned and never sent.
+An agent with an exact export can compute the commitment (Mode A). A client
+who sees only a freelancer’s preview must trust its relationship to the
+commitment (Mode B). Approval-based escrow such as Trustless Work supports
+human evaluation. Here a matching reveal immediately ends dispute eligibility.
+It proves digest knowledge only. Send files separately and judge quality
+before funding. Testnet only. Fees can exceed the payout.

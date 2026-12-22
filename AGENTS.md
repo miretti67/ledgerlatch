@@ -10,8 +10,8 @@ proof-hash receipt chain. Testnet only; no real funds.
    verifier banner and chain head hash.
 2. `cargo test` — 49 unit tests (Rust ≥ 1.91, host target; no Stellar CLI
    needed for tests).
-3. Verifier UI: `python3 -m http.server -d ui 8080`, open
-   http://localhost:8080, click **Fetch state & verify chain** (read-only
+3. Verifier UI: `python3 -m http.server 8080 --bind 127.0.0.1`, open
+   http://localhost:8080/ui/?receipt=5 for the recorded agent job (read-only
    RPC simulation, no wallet). Static assets, subpath-safe; GitHub
    Pages hosting steps are in README "Host the verifier" (publish root,
    page serves at `/ui/`).
@@ -33,6 +33,7 @@ It refuses to overwrite the recorded `demo-output.json` without `--force`.
 
 - `src/lib.rs` — contract; `src/test.rs` — 49 tests.
 - `demo.py` / `demo-output.json` — recorded testnet lifecycle + tx hashes.
+- `agent_job.py` signs a fresh testnet job. Use `python3 verify_demo.py` for offline review.
 - `ui/index.html` — static receipt-chain verifier.
 - `README.md` — design, market fit, honest limits. `ROUNDS.md` — review
   trail. `JUDGE-GUIDE.md` — verification path.

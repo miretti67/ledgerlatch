@@ -6,27 +6,34 @@
     <title>Receipt verifier · LedgerLatch</title>
     <meta
       name="description"
-      content="Lock testnet XLM by milestone. Match proofs, settle payments and check each receipt on Stellar."
+      content="Milestone escrow for agent jobs on Stellar testnet. Reveal the agreed file hash, share a proof link and verify the release."
     />
-    <link rel="icon" href="assets/icon.svg" />
+    <meta property="og:image" content="https://miretti67.github.io/ledgerlatch/docs/og-card.png" />
+    <meta property="og:title" content="LedgerLatch · Milestone escrow for agent jobs" />
+    <meta
+      property="og:description"
+      content="One payer, one worker and a proof link anyone can check on Stellar testnet."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="assets/icon.svg?v=c6" />
     <link rel="stylesheet" href="assets/site.css" />
     <link rel="stylesheet" href="assets/work.css" />
     <script src="assets/stellar-sdk-17.5.0.min.js" defer></script>
     <script defer src="assets/site.js"></script>
+    <script defer src="assets/read.js"></script>
     <script defer src="ui.js"></script>
   </head>
   <body>
     <div class="wrap">
       <header class="bar">
         <a href="../" class="brand">
-          <img src="assets/mark.svg" alt="" />
-          LedgerLatch
+          <img src="assets/wordmark.svg" alt="LedgerLatch" />
         </a>
         <nav id="nav" aria-label="Main">
-          <a href="../">Overview</a>
-          <a href="../#demo">Demo</a>
-          <a href="../app/">Escrow</a>
-          <a href="../ui/" aria-current="page">Verifier</a>
+          <a href="../">Home</a>
+          <a href="../#demo">How it works</a>
+          <a href="../app/">Lock funds</a>
+          <a href="../ui/" aria-current="page">Check proof</a>
         </nav>
         <button
           class="menu"
@@ -55,7 +62,7 @@
       </header>
       <main>
         <div class="workhead">
-          <h1>Receipt verifier.</h1>
+          <h1>Check a payment.</h1>
           <div class="eyebrow">
             <span class="plus" aria-hidden="true"></span>
             Stellar testnet　/　Read-only
@@ -68,13 +75,13 @@
                 <span class="plus" aria-hidden="true"></span>
                 Contract state
               </div>
-              <h2>Check the chain</h2>
+              <h2>Verify the proof</h2>
               <p>
-                Read the contract on Stellar testnet and recompute every receipt in your browser. No
-                wallet or signature needed.
+                Recompute every receipt on Stellar testnet. Open a proof to check the file locally. No
+                wallet needed.
               </p>
               <button class="cta" id="verify">
-                Fetch state &amp; verify chain
+                Check again
                 <svg
                   class="arr"
                   viewBox="0 0 24 24"
@@ -88,16 +95,17 @@
               </button>
             </div>
             <div class="ticket">
-              <div class="eyebrow">Recorded demo　 /　 005</div>
-              <h3>5 linked receipts</h3>
+              <div class="eyebrow">Recorded demo　 /　 006</div>
+              <h3>6 linked receipts</h3>
               <div class="rail">
                 <i></i>
                 <i></i>
                 <i></i>
                 <i></i>
                 <i></i>
+                <i></i>
               </div>
-              <div class="mono">01c6ae38…0ef4</div>
+              <div class="mono">40eac454…889b</div>
               <small>Expected head at demo time</small>
             </div>
           </div>
@@ -106,7 +114,7 @@
             <div class="fields">
               <div>
                 <label for="contract">Contract ID</label>
-                <input id="contract" value="CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6" />
+                <input id="contract" value="CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC" />
               </div>
               <div>
                 <label for="rpc">Soroban RPC URL</label>
@@ -147,7 +155,7 @@
             For each receipt we recompute SHA-256 over the previous hash, latch ID, event type, milestone
             index, worker share, submitted hash and timestamp. We hash each proof’s 32 raw bytes and
             compare the result with its milestone commitment. The final link must match the contract
-            head. The demo’s first five receipts are also checked against the published head.
+            head. The demo’s first six receipts are also checked against the published head.
           </p>
         </details>
         <details id="build">
@@ -223,27 +231,22 @@ ledgerlatch demo milestone 0: draft deliverable v1</textarea>
       </main>
       <footer>
         <a href="../" class="brand">
-          <img src="assets/mark.svg" alt="" />
-          LedgerLatch
+          <img src="assets/wordmark.svg" alt="LedgerLatch" />
         </a>
         <div class="footlinks">
           <a href="../app/">Escrow app</a>
-          <a href="../ui/">Verifier</a>
+          <a href="../ui/">Check proof</a>
           <a href="https://github.com/miretti67/ledgerlatch">GitHub ↗</a>
-          <a
-            href="https://github.com/miretti67/ledgerlatch/blob/design/ledgerlatch-review/JUDGE-GUIDE.md"
-          >
-            Judge guide ↗
-          </a>
+          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md">Judge guide ↗</a>
           <a href="https://dorahacks.io/build/55919">DoraHacks ↗</a>
         </div>
         <div class="bottom">
           <span>Stellar testnet · No real funds</span>
           <a
             class="mono"
-            href="https://stellar.expert/explorer/testnet/contract/CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6"
+            href="https://stellar.expert/explorer/testnet/contract/CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC"
           >
-            Contract　 CAO7KF4M…2YF6 ↗
+            Contract　 CDLFVIZ2…FBBC ↗
           </a>
         </div>
       </footer>

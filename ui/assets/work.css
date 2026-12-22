@@ -479,3 +479,131 @@ code {
   margin-top: 8px;
   font-weight: 430;
 }
+
+.paper .notice {
+  margin: 22px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+#proof-link {
+  background: #101010;
+  color: #fff;
+  margin-top: 20px;
+  border-radius: 18px;
+  padding: clamp(18px, 3vw, 36px);
+}
+#proof-link h3 {
+  margin: 22px 0;
+  font-size: clamp(30px, 4vw, 55px);
+  letter-spacing: -0.05em;
+}
+#proof-link p {
+  color: #ccc;
+  margin: 14px 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+#proof-link code {
+  overflow-wrap: anywhere;
+  color: white;
+  background: none;
+}
+#proof-link .links {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-top: 24px;
+}
+#proof-link button,
+#proof-link a {
+  padding: 0 0 4px;
+  background: none;
+  color: white;
+  font-size: 15px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid #999;
+  margin: 0;
+}
+td a {
+  text-decoration: underline;
+}
+.sheets {
+  width: 100%;
+  aspect-ratio: 2.5;
+  object-fit: cover;
+  border-radius: var(--r);
+  margin-bottom: 32px;
+}
+.stage {
+  margin-top: 32px;
+  padding-top: 28px;
+  border-top: 1px solid #ccc;
+}
+#amount-field .amount-box {
+  margin: 18px 0;
+}
+#create .amount-box input {
+  max-width: 75%;
+  width: 4em;
+}
+#create h2 {
+  font-size: clamp(26px, 3vw, 46px);
+  margin: 18px 0;
+}
+#create .ms-group {
+  margin-top: 16px;
+  padding-top: 0;
+  border: 0;
+}
+#create .stage + p {
+  margin-top: 10px;
+}
+#create .helper a {
+  text-decoration: underline;
+}
+#advanced {
+  margin: 24px 0;
+  border-color: #ccc;
+}
+#advanced summary {
+  font-size: 16px;
+}
+#advanced small {
+  display: block;
+}
+#advanced #add-ms {
+  margin-top: 8px;
+}
+#c-total,
+.latch code,
+#proof-link code {
+  overflow-wrap: anywhere;
+}
+.workhead {
+  margin: 3.7vw 0;
+}
+.workhead h1 {
+  font-size: clamp(39px, 5.35vw, 78px);
+}
+@media (max-width: 600px) {
+  .desk .tabs button {
+    padding: 12px 14px;
+  }
+  .workhead {
+    margin: 36px 0 24px;
+  }
+  .paper {
+    padding: 21px;
+  }
+  .desk .tabs {
+    font-size: 14px;
+  }
+  .workhead .eyebrow {
+    font-size: 11px;
+  }
+  .paper .equiv {
+    font-size: 17px;
+  }
+}

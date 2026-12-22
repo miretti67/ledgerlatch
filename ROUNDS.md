@@ -313,5 +313,10 @@ This deployment supersedes earlier demo references. The public commitment
 is SHA-256 of the raw 32-byte digest. The worker reveals the inner digest,
 which is logged. Copying the public value fails. Delivery and quality stay
 off-chain. 44 tests passed including a binary vector and a copied commitment.
-Fresh testnet contract `CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6`, five receipts, head `01c6ae3825bc0d1cdfc2dbfcd7ffba0b6a1e805fdb91a238aee35774a2940ef4`.
-See [the run](demo-output.json) and [verification steps](JUDGE-GUIDE.md).
+The earlier recording remains in commit dd8cb0e. The following deployment replaces it.
+
+## Release candidate · timeout and agent job
+
+C6 Release, double-hash reveal, seven-day dispute timeout, optional terms digest.
+Verified testnet contract `CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC`. The SDK payer/worker job extends
+the five-receipt run to six, head `40eac454ff1654164e3aad5bc0338cff5a73d638409c8e943474f407cffc889b`. 49 Rust tests passed.

@@ -99,7 +99,7 @@ h3 {
   letter-spacing: -0.055em;
 }
 .brand img {
-  width: 35px;
+  width: 7.35em;
 }
 nav,
 .footlinks {
@@ -270,7 +270,7 @@ footer {
     gap: 6px;
   }
   .brand img {
-    width: 29px;
+    width: 7.35em;
   }
   nav {
     display: none;
@@ -329,7 +329,7 @@ footer {
     width: 38px;
   }
   .brand img {
-    width: 25px;
+    width: 7.35em;
   }
   .eyebrow {
     font-size: 11px;
@@ -344,5 +344,108 @@ footer {
   *:after {
     transition: none !important;
     animation: none !important;
+  }
+}
+[hidden] {
+  display: none !important;
+}
+.bar,
+.launch,
+.cta,
+.pill {
+  border-radius: 99px;
+}
+.bar {
+  padding-left: 22px;
+  border-color: #484848;
+  margin: 28px auto 36px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border: 1px solid #666;
+  line-height: 1.2;
+  font-size: 14px;
+  letter-spacing: -0.016em;
+  font-weight: 480;
+}
+.pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: white;
+  margin-right: 10px;
+  box-shadow: 0 0 10px #fff8;
+}
+.amount-box,
+.equiv {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  flex-wrap: wrap;
+}
+.amount-box input {
+  font-weight: 530;
+  font-size: clamp(42px, 4.2vw, 66px);
+  letter-spacing: -0.07em;
+  border: 0;
+  padding: 0;
+  line-height: 1.1;
+  color: #050505;
+  width: 3.05em;
+  background: none;
+  min-width: 0;
+  max-width: 68%;
+}
+.amount-box span {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.equiv {
+  letter-spacing: -0.04em;
+  font-size: clamp(18px, 1.8vw, 26px);
+  font-weight: 520;
+  gap: 8px;
+}
+.equiv select {
+  border: 1px solid #aaa;
+  border-radius: 20px;
+  padding: 6px 9px;
+  width: auto;
+  background: transparent;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+.rate {
+  font-size: 12px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  color: #565656;
+  margin-top: 8px;
+}
+.rate a {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .bar {
+    margin: 18px auto 25px;
+    padding-left: 14px;
+  }
+  .pill {
+    font-size: 12px;
+    padding: 7px 12px;
+  }
+  .amount-box input {
+    font-size: 46px;
+  }
+  .equiv {
+    font-size: 18px;
+  }
+  .rate {
+    font-size: 11px;
+  }
+  .bar .brand img {
+    width: 6.9em;
   }
 }

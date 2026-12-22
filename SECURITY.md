@@ -19,7 +19,11 @@ Known trust assumptions, by design:
   Never use a previously revealed digest, including one posted in a checkpoint.
   Never fund a single-hash deployment. A worker could copy its public value.
 - The dispute window ends when a proof is accepted or the deadline passes.
-  A nonresponsive arbiter can strand a disputed balance indefinitely.
+  After seven days without a ruling anyone can submit a fixed 50/50 settlement.
+  A party could exploit an unavailable referee by disputing a weak claim.
+  Choose a responsive referee. A timeout still needs a caller.
+- A terms digest records the payer’s commitment only. Preserve the agreed
+  bytes and obtain worker consent separately. Keep local test keys private.
 
 Found a bug? Please open a GitHub issue on this repository describing the
 testnet contract ID, latch/milestone involved, and the transaction hash.

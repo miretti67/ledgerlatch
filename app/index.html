@@ -6,28 +6,36 @@
     <title>Escrow desk · LedgerLatch</title>
     <meta
       name="description"
-      content="Lock testnet XLM by milestone. Match proofs, settle payments and check each receipt on Stellar."
+      content="Milestone escrow for agent jobs on Stellar testnet. Reveal the agreed file hash, share a proof link and verify the release."
     />
-    <link rel="icon" href="../ui/assets/icon.svg" />
+    <meta property="og:image" content="https://miretti67.github.io/ledgerlatch/docs/og-card.png" />
+    <meta property="og:title" content="LedgerLatch · Milestone escrow for agent jobs" />
+    <meta
+      property="og:description"
+      content="One payer, one worker and a proof link anyone can check on Stellar testnet."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../ui/assets/icon.svg?v=c6" />
     <link rel="stylesheet" href="../ui/assets/site.css" />
     <link rel="stylesheet" href="../ui/assets/work.css" />
     <script src="../ui/assets/stellar-sdk-17.5.0.min.js" defer></script>
     <script src="freighter-api-6.0.2.min.js" defer></script>
     <script defer src="../ui/assets/site.js"></script>
+    <script defer src="../ui/assets/read.js"></script>
     <script defer src="app.js"></script>
+    <script defer src="../ui/assets/rates.js"></script>
   </head>
   <body>
     <div class="wrap">
       <header class="bar">
         <a href="../" class="brand">
-          <img src="../ui/assets/mark.svg" alt="" />
-          LedgerLatch
+          <img src="../ui/assets/wordmark.svg" alt="LedgerLatch" />
         </a>
         <nav id="nav" aria-label="Main">
-          <a href="../">Overview</a>
-          <a href="../#demo">Demo</a>
-          <a href="../app/" aria-current="page">Escrow</a>
-          <a href="../ui/">Verifier</a>
+          <a href="../">Home</a>
+          <a href="../#demo">How it works</a>
+          <a href="../app/" aria-current="page">Lock funds</a>
+          <a href="../ui/">Check proof</a>
         </nav>
         <button
           class="menu"
@@ -56,7 +64,7 @@
       </header>
       <main>
         <div class="workhead">
-          <h1>Escrow desk.</h1>
+          <h1>One job. One payment.</h1>
           <div class="eyebrow">
             <span class="plus"></span>
             Stellar testnet　/　XLM
@@ -65,46 +73,72 @@
         <div class="desk">
           <div class="workspace">
             <div class="tabs" aria-label="Escrow tools">
-              <button data-tab="create" aria-pressed="true">Create</button>
+              <button data-tab="create" aria-pressed="true">Lock funds</button>
               <button data-tab="manage" aria-pressed="false">Manage</button>
               <button data-tab="activity" aria-pressed="false">Activity</button>
             </div>
             <section id="create" class="paper">
-              <div class="eyebrow">
-                <span class="plus" aria-hidden="true"></span>
-                Funder　 /　 New latch
+              <div class="eyebrow">01　 /　 Payment secured on Stellar</div>
+              <h2>How much will you lock?</h2>
+              <div id="amount-field"></div>
+              <div class="equiv">
+                <output id="estimate" aria-live="polite"></output>
+                <select id="local" aria-label="Local currency"></select>
               </div>
-              <h2>Create escrow</h2>
-              <p>
-                Review a preview, then lock a portion against the worker’s public commitment.
-                <a href="../ui/#file-check">Prepare a commitment ↗</a>
-              </p>
-              <label for="c-worker">Worker address</label>
+              <div class="rate">
+                <a href="https://www.coingecko.com/en/coins/stellar">CoinGecko</a>
+                ·
+                <span id="quote-time"></span>
+                <br />
+                Market estimate only. Test XLM has no cash value.
+              </div>
+              <div class="eyebrow stage">02　 /　 Worker</div>
+              <label for="c-worker">Who gets paid?</label>
               <input
                 id="c-worker"
-                placeholder="G… Stellar public key"
+                placeholder="Worker’s Stellar address (G…)"
                 autocomplete="off"
                 spellcheck="false"
               />
-              <label for="c-arbiter">
-                Arbiter address
-                <span>Optional</span>
-              </label>
-              <input
-                id="c-arbiter"
-                placeholder="G… Required for dispute resolution"
-                autocomplete="off"
-                spellcheck="false"
-              />
+              <div class="eyebrow stage">03　 /　 Proof releases payment</div>
+              <p>
+                Agree on one file and a deadline. Once the proof matches, anyone can pay the worker. No
+                approve button.
+              </p>
               <div id="milestones"></div>
-              <button id="add-ms" class="inline">+ Add milestone</button>
+              <details id="advanced">
+                <summary>Optional terms, referee or more milestones</summary>
+                <label for="terms">Job terms</label>
+                <textarea id="terms" rows="2" placeholder="Exact agreed wording"></textarea>
+                <small>
+                  Only a fingerprint of these terms goes on-chain. It records the wording without
+                  enforcing it.
+                </small>
+                <label for="c-arbiter">Referee’s Stellar address</label>
+                <input
+                  id="c-arbiter"
+                  placeholder="Leave blank for no disputes"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <small>
+                  If a referee doesn’t rule within seven days of a dispute, anyone can trigger a 50/50
+                  split.
+                </small>
+                <br />
+                <button id="add-ms" class="inline">+ Add milestone</button>
+              </details>
+              <p class="notice">
+                Proof closes disputes immediately. Ask for the file separately. Check the fee in
+                Freighter before signing.
+              </p>
               <div class="checkout">
                 <div>
                   <div class="eyebrow">Total to lock</div>
                   <strong id="c-total"></strong>
                 </div>
                 <button id="c-submit" class="cta">
-                  Preview escrow
+                  Preview payment
                   <svg
                     class="arr"
                     viewBox="0 0 24 24"
@@ -124,7 +158,7 @@
                 <span class="plus" aria-hidden="true"></span>
                 Existing latch
               </div>
-              <h2>Manage escrow</h2>
+              <h2>Manage payment</h2>
               <label for="operation">Action</label>
               <select id="operation">
                 <option value="proof">Submit proof</option>
@@ -132,16 +166,17 @@
                 <option value="release">Release proven milestones</option>
                 <option value="refund">Refund expired milestones</option>
                 <option value="dispute">Raise dispute</option>
-                <option value="resolve">Resolve dispute</option>
+                <option value="resolve">Referee decision</option>
+                <option value="timeout">Trigger 50/50 fallback</option>
               </select>
               <p id="role"></p>
               <div class="two">
                 <div>
-                  <label for="a-latch">Escrow ID</label>
+                  <label for="a-latch">Job ID</label>
                   <input id="a-latch" type="number" min="0" value="0" />
                 </div>
                 <div id="ms-wrap">
-                  <label for="a-ms">Milestone index</label>
+                  <label for="a-ms">Milestone number (starts at 0)</label>
                   <input id="a-ms" type="number" min="0" max="9" value="0" />
                 </div>
               </div>
@@ -191,12 +226,13 @@
                 Read-only
               </div>
               <h2>Testnet activity</h2>
-              <p>Read the escrows and recompute the receipt chain against the current contract head.</p>
+              <p>Check escrow status, verify the chain and open a proof link to share with the payer.</p>
               <button class="cta" id="refresh">Fetch state &amp; verify chain</button>
               <div id="explorer" aria-live="polite"></div>
             </section>
           </div>
           <aside>
+            <img src="../ui/assets/pages.png" alt="" class="sheets" />
             <div class="eyebrow">
               <span class="plus" aria-hidden="true"></span>
               Wallet
@@ -229,10 +265,10 @@
                 <i></i>
               </div>
               <a
-                href="https://stellar.expert/explorer/testnet/contract/CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6"
+                href="https://stellar.expert/explorer/testnet/contract/CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC"
                 class="mono"
               >
-                CAO7KF4M…2YF6 ↗
+                CDLFVIZ2…FBBC ↗
               </a>
             </div>
             <div class="eyebrow">
@@ -258,27 +294,22 @@
       </main>
       <footer>
         <a href="../" class="brand">
-          <img src="../ui/assets/mark.svg" alt="" />
-          LedgerLatch
+          <img src="../ui/assets/wordmark.svg" alt="LedgerLatch" />
         </a>
         <div class="footlinks">
           <a href="../app/">Escrow app</a>
-          <a href="../ui/">Verifier</a>
+          <a href="../ui/">Check proof</a>
           <a href="https://github.com/miretti67/ledgerlatch">GitHub ↗</a>
-          <a
-            href="https://github.com/miretti67/ledgerlatch/blob/design/ledgerlatch-review/JUDGE-GUIDE.md"
-          >
-            Judge guide ↗
-          </a>
+          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md">Judge guide ↗</a>
           <a href="https://dorahacks.io/build/55919">DoraHacks ↗</a>
         </div>
         <div class="bottom">
           <span>Stellar testnet · No real funds</span>
           <a
             class="mono"
-            href="https://stellar.expert/explorer/testnet/contract/CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6"
+            href="https://stellar.expert/explorer/testnet/contract/CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC"
           >
-            Contract　 CAO7KF4M…2YF6 ↗
+            Contract　 CDLFVIZ2…FBBC ↗
           </a>
         </div>
       </footer>
