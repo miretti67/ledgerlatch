@@ -114,7 +114,11 @@ browser.
 - `demo-output.json` — recorded output of the demo run below: tx hashes
   and structured final state (A Released/Released, B Refunded, C Resolved,
   receipt count, chain head).
-- `ui/index.html` — single-file verifier UI (Stellar JS SDK via CDN,
+- `index.html` — overview and recorded testnet outcomes.
+- `app/` — create and manage XLM escrows. Disconnected previews use a
+  placeholder source and sequence. Only a connected Freighter wallet on
+  Stellar testnet can authorize a submission from the app.
+- `ui/index.html` — read-only verifier (local Stellar JS SDK 17.5.0,
   Soroban RPC `simulateTransaction` reads, in-browser SHA-256 chain check
   including milestone/bps binding and proof-vs-commitment checks).
 - `JUDGE-GUIDE.md` — 2-minute verification path for judges.
@@ -241,9 +245,9 @@ hackathon build on testnet, and the recorded demo escrows XLM (see the
 USDC section for exactly what that does and doesn't prove). Agreeing a
 deliverable hash up front is real friction for subjective work, and the
 arbiter is a trusted party with no discovery or reputation layer yet.
-There is no signing wallet UI for creating a latch — the page is a
-read-only verifier plus unsigned previews. Those are the next steps, in
-that order, before any mainnet claim.
+The verifier offers read-only checks and unsigned previews. For a signed
+testnet transaction, open the separate escrow app and review the request
+in Freighter. This prototype has not been audited for mainnet.
 
 ## Tokens / USDC — what is proven, what is not
 
@@ -270,9 +274,10 @@ dressed up as a USDC proof.
 
 ## Host the verifier (GitHub Pages, zero build)
 
-`ui/index.html` is a single static file: no build step, no local assets,
-only relative anchors and a pinned CDN import of the Stellar JS SDK. It
-works from any subpath. To publish it on GitHub Pages from this repo:
+The three frontends are static and subpath-safe. Serve the repository root
+with `python3 -m http.server 8080` and open `http://localhost:8080/`,
+`/app/` or `/ui/`. The verifier can also run by itself with the contents of
+`ui/` including `ui/assets/`. To publish on GitHub Pages:
 
 1. Push the repo (the page must be on the branch you publish).
 2. GitHub → repo **Settings → Pages → Build and deployment → Deploy from
@@ -285,10 +290,13 @@ works from any subpath. To publish it on GitHub Pages from this repo:
    submission and at the top of this README once it exists; do not claim
    a live link before step 2 is done.
 
-Caveats: the page needs network access (CDN SDK + Soroban RPC), and
-`file://` is not a reliable way to open it — ES-module loading and
-`crypto.subtle` (secure-context only) can fail from disk. Serve it over
-HTTP instead: `python3 -m http.server -d ui 8080` locally, or Pages above.
+Live reads need Soroban RPC access. Use HTTPS or localhost for Web Crypto.
+The static files include the browser distributions of
+`@stellar/stellar-sdk@17.5.0` (dist/stellar-sdk.min.js) and
+`@stellar/freighter-api@6.0.2` (build/index.min.js). The latter loads only
+on the escrow app. Typography uses Inter via Fontsource. Globe samples
+derive from Natural Earth land via world-atlas. See the license files
+under `ui/assets/` and `app/`.
 
 ![LedgerLatch architecture](docs/architecture.svg)
 

@@ -1,0 +1,346 @@
+const $ = (id) => document.getElementById(id);
+const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const normEnum = (v) => (Array.isArray(v) ? v[0] : v && typeof v === "object" && "tag" in v ? v.tag : v);
+// Everything interpolated into innerHTML below is RPC- or user-supplied; escape it.
+const esc = (v) =>
+  String(v).replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
+const DEMO_CONTRACT = "CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP";
+const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+const MAX_ENTRIES = 10000; // refuse absurd counts instead of hanging the tab
+const KIND_BYTES = { Checkpoint: 0, Proof: 1, Dispute: 2, Resolution: 3 };
+const fmtAmount = (raw) => {
+  // exact 7-decimal formatting via BigInt, no float loss
+  const v = BigInt(raw),
+    sign = v < 0n ? "-" : "",
+    a = v < 0n ? -v : v;
+  return `${sign}${a / 10000000n}.${String(a % 10000000n).padStart(7, "0")}`;
+};
+const fmtTime = (ts) => {
+  const d = new Date(Number(ts) * 1000);
+  return Number.isNaN(d.getTime()) ? `unix ${ts}` : d.toISOString();
+};
+// Option<T> via scValToNative: value, or null/undefined when None.
+const optVal = (v) => (v === null || v === undefined ? null : v);
+const shortAddr = (a) => {
+  const s = String(a);
+  return s.length > 13 ? s.slice(0, 6) + "…" + s.slice(-4) : s;
+};
+const latchLetter = (i) => (i < 26 ? String.fromCharCode(65 + i) : "#" + i);
+const tokenUnit = (t) => (String(t) === NATIVE_SAC ? "XLM" : "token units");
+
+async function sha256Hex(buf) {
+  const digest = await crypto.subtle.digest("SHA-256", buf);
+  return hex(digest);
+}
+async function sha256Text(text) {
+  return sha256Hex(new TextEncoder().encode(text));
+}
+
+async function callView(server, contractId, source, method, ...args) {
+  const account = await server.getAccount(source);
+  const contract = new StellarSdk.Contract(contractId);
+  const tx = new StellarSdk.TransactionBuilder(account, {
+    fee: "100",
+    networkPassphrase: StellarSdk.Networks.TESTNET,
+  })
+    .addOperation(contract.call(method, ...args))
+    .setTimeout(30)
+    .build();
+  const sim = await server.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(method + ": " + sim.error);
+  return StellarSdk.scValToNative(sim.result.retval);
+}
+
+async function verify() {
+  const out = $("out");
+  const btn = $("verify");
+  btn.disabled = true;
+  document.querySelectorAll("#settings input").forEach((input) => (input.disabled = true));
+  out.innerHTML = "<p class='muted'>Fetching contract state from testnet RPC…</p>";
+  try {
+    const server = new StellarSdk.rpc.Server($("rpc").value.trim());
+    const contractId = $("contract").value.trim();
+    const source = $("source").value.trim();
+    const u64 = (n) => StellarSdk.nativeToScVal(BigInt(n), { type: "u64" });
+
+    if (!/^C[A-Z2-7]{55}$/.test(contractId)) throw new Error("contract ID must be a 56-char C… strkey");
+    if (!/^G[A-Z2-7]{55}$/.test(source)) throw new Error("source must be a 56-char G… account strkey");
+    const latchCountBig = BigInt(await callView(server, contractId, source, "latch_count"));
+    const receiptCountBig = BigInt(await callView(server, contractId, source, "receipt_count"));
+    if (latchCountBig > MAX_ENTRIES || receiptCountBig > MAX_ENTRIES)
+      throw new Error(
+        `counts too large to verify in-browser (latches=${latchCountBig}, receipts=${receiptCountBig}, cap ${MAX_ENTRIES})`,
+      );
+    const latchCount = Number(latchCountBig);
+    const receiptCount = Number(receiptCountBig);
+    const head = hex(await callView(server, contractId, source, "head_hash"));
+
+    const latches = [];
+    for (let i = 0; i < latchCount; i++) {
+      try {
+        latches.push(await callView(server, contractId, source, "get_latch", u64(i)));
+      } catch (e) {
+        throw new Error(`get_latch(${i}) failed (archived?): ${e.message}`);
+      }
+    }
+    const receipts = [];
+    for (let i = 0; i < receiptCount; i++) {
+      try {
+        receipts.push(await callView(server, contractId, source, "get_receipt", u64(i)));
+      } catch (e) {
+        throw new Error(`get_receipt(${i}) failed (archived?): ${e.message}`);
+      }
+    }
+
+    const problems = [];
+    let prev = "00".repeat(32);
+    const rows = [];
+    const chainNodes = [];
+    for (let pos = 0; pos < receipts.length; pos++) {
+      const r = receipts[pos];
+      if (!r) {
+        problems.push(`receipt ${pos}: missing/archived entry`);
+        continue;
+      }
+      if (BigInt(r.index) !== BigInt(pos))
+        problems.push(`receipt at position ${pos} claims index ${r.index}`);
+      if (BigInt(r.latch_id) >= latchCountBig)
+        problems.push(`receipt ${pos}: latch_id ${r.latch_id} out of range`);
+      const kind = normEnum(r.kind);
+      if (!(kind in KIND_BYTES)) problems.push(`receipt ${pos}: unknown kind ${JSON.stringify(kind)}`);
+      const milestoneIndex = optVal(r.milestone_index);
+      const workerBps = optVal(r.worker_bps);
+      if (kind === "Checkpoint" && milestoneIndex !== null)
+        problems.push(`receipt ${pos}: checkpoint carries a milestone index`);
+      if ((kind === "Proof" || kind === "Dispute" || kind === "Resolution") && milestoneIndex === null)
+        problems.push(`receipt ${pos}: ${kind} without a milestone index`);
+      if (kind === "Resolution" && (workerBps === null || workerBps < 0 || workerBps > 10000))
+        problems.push(`receipt ${pos}: resolution worker_bps ${workerBps} out of range`);
+      if (kind !== "Resolution" && workerBps !== null)
+        problems.push(`receipt ${pos}: non-resolution carries worker_bps`);
+      const preimage = new Uint8Array(32 + 8 + 1 + 4 + 4 + 32 + 8);
+      preimage.set(new Uint8Array(r.prev_hash), 0);
+      const dv = new DataView(preimage.buffer);
+      dv.setBigUint64(32, BigInt(r.latch_id));
+      preimage[40] = KIND_BYTES[kind] ?? 0;
+      dv.setUint32(41, milestoneIndex === null ? 0xffffffff : Number(milestoneIndex));
+      dv.setUint32(45, workerBps === null ? 0xffffffff : Number(workerBps));
+      preimage.set(new Uint8Array(r.hash), 49);
+      dv.setBigUint64(81, BigInt(r.timestamp));
+      const recomputed = await sha256Hex(preimage);
+      const receiptHash = hex(r.receipt_hash);
+      if (hex(r.prev_hash) !== prev)
+        problems.push(`receipt ${r.index}: prev_hash does not link to previous receipt`);
+      if (recomputed !== receiptHash) problems.push(`receipt ${r.index}: recomputed hash mismatch`);
+      if (kind === "Proof" && milestoneIndex !== null) {
+        const latch = latches[Number(r.latch_id)];
+        const milestone = latch && latch.milestones[Number(milestoneIndex)];
+        if (!milestone || hex(r.hash) !== hex(milestone.proof_commitment))
+          problems.push(
+            `receipt ${r.index}: proof hash != latch ${r.latch_id} milestone ${milestoneIndex} commitment`,
+          );
+      }
+      prev = receiptHash;
+      chainNodes.push(`<div class="node"><div class="diamond ${esc(kind)}"></div>
+        <div class="kind">${esc(String(kind).toLowerCase())}</div>
+        <div class="who">latch ${esc(latchLetter(Number(r.latch_id)))}${milestoneIndex === null ? "" : " · ms " + esc(milestoneIndex)}</div></div>`);
+      rows.push(`<tr><td>${esc(r.index)}</td><td>${esc(r.latch_id)}</td><td>${esc(kind)}</td>
+        <td>${milestoneIndex === null ? "—" : esc(milestoneIndex)}</td>
+        <td>${workerBps === null ? "—" : esc(workerBps)}</td>
+        <td><code>${hex(r.hash)}</code></td><td><code>${receiptHash}</code></td>
+        <td>${esc(fmtTime(r.timestamp))}</td></tr>`);
+    }
+    if (prev !== head)
+      problems.push(
+        receiptCount === 0 ? "head_hash != zero hash for empty chain" : "head_hash != last receipt_hash",
+      );
+    latches.forEach((l, i) => {
+      if (!l) problems.push(`latch ${i}: missing/archived entry`);
+    });
+    // For the recorded demo contract, also assert the advertised outcome,
+    // not just chain integrity.
+    if (contractId === DEMO_CONTRACT) {
+      const mst = (li, mi) =>
+        latches[li] && latches[li].milestones[mi] && normEnum(latches[li].milestones[mi].status);
+      if (latchCount < 3 || receiptCount < 5)
+        problems.push(
+          `demo contract: expected at least 3 latches / 5 receipts, got ${latchCount}/${receiptCount}`,
+        );
+      if (mst(0, 0) !== "Released" || mst(0, 1) !== "Released")
+        problems.push(
+          `demo contract: latch A milestones expected Released/Released, got ${mst(0, 0)}/${mst(0, 1)}`,
+        );
+      if (mst(1, 0) !== "Refunded")
+        problems.push(`demo contract: latch B expected Refunded, got ${mst(1, 0)}`);
+      if (mst(2, 0) !== "Resolved")
+        problems.push(`demo contract: latch C expected Resolved, got ${mst(2, 0)}`);
+      const DEMO_HEAD = "54b1b5730a3147502e03a469aec7e64b95094d5dcff67e810e4aa254deeea080";
+      if (receipts[4] && hex(receipts[4].receipt_hash) !== DEMO_HEAD)
+        problems.push("The fifth receipt differs from the recorded demo head.");
+    }
+
+    const latchCards = latches
+      .map((l, i) => {
+        if (!l)
+          return `<div class="latch"><h3>Latch ${esc(latchLetter(i))} (id ${i})</h3><p class="muted">missing/archived</p></div>`;
+        const total = l.milestones.reduce((acc, m) => acc + BigInt(m.amount), 0n);
+        const arbiter = optVal(l.arbiter);
+        const headline =
+          l.milestones.length === 1
+            ? normEnum(l.milestones[0].status)
+            : l.milestones.every((m) => normEnum(m.status) === "Released")
+              ? "Released"
+              : "Milestones";
+        const msRows = l.milestones
+          .map((m, mi) => {
+            const st = normEnum(m.status);
+            return `<div class="ms"><span>Milestone ${mi} · ${esc(fmtAmount(m.amount))} ${esc(tokenUnit(l.token))}</span>
+          <span class="status ${esc(st)}">${esc(st)}</span></div>
+          <div class="meta">commitment <code>${esc(hex(m.proof_commitment).slice(0, 16))}…</code> · deadline ${esc(fmtTime(m.deadline))}</div>`;
+          })
+          .join("");
+        return `<div class="latch ${esc(headline)}">
+        <h3>Latch ${esc(latchLetter(i))} — ${esc(headline)} <span class="muted">(id ${i})</span></h3>
+        <div class="total">${esc(fmtAmount(total))} ${esc(tokenUnit(l.token))}</div>
+        <div class="meta">${headline === "Released" ? "paid to the worker" : headline === "Refunded" ? "returned to the funder" : headline === "Resolved" ? "split by the arbiter between worker and funder" : "settles per milestone below"}</div>
+        ${msRows}
+        <div class="meta">funder <code title="${esc(l.funder)}">${esc(shortAddr(l.funder))}</code> ·
+        worker <code title="${esc(l.worker)}">${esc(shortAddr(l.worker))}</code> ·
+        arbiter ${arbiter === null ? "none" : `<code title="${esc(arbiter)}">${esc(shortAddr(arbiter))}</code>`} ·
+        checkpoints ${esc(l.checkpoint_count)}</div></div>`;
+      })
+      .join("");
+
+    out.innerHTML = `
+      <div class="banner ${problems.length ? "bad" : "ok"}">
+        ${
+          problems.length
+            ? "<strong>Verification FAILED:</strong><ul>" +
+              problems.map((p) => `<li>${esc(p)}</li>`).join("") +
+              "</ul>"
+            : `<strong>PASS — Chain integrity verified:</strong> ${receiptCount} receipt(s), every link and hash recomputes, head matches${contractId === DEMO_CONTRACT ? ", and latch A milestones Released/Released, latch B Refunded, latch C Resolved as advertised" : ""}.`
+        }
+        <br>Head hash: <code>${esc(head)}</code> <button type="button" class="copybtn" id="copy-head" aria-label="Copy chain head hash">Copy</button>
+      </div>
+      <h3 id="explorer" style="margin:24px 0 4px">Latch explorer (${latchCount})</h3>
+      <div class="latches">${latchCards}</div>
+      <h3 id="receipts" style="margin:24px 0 4px">Receipt chain (${receiptCount})</h3>
+      <div class="chain">${chainNodes.join("")}</div>
+      <div class="tablewrap"><table><caption>Receipts</caption>
+      <tr><th scope="col">#</th><th scope="col">latch</th><th scope="col">kind</th><th scope="col">milestone</th><th scope="col">worker bps</th><th scope="col">submitted hash</th><th scope="col">receipt hash</th><th scope="col">time</th></tr>
+      ${rows.join("")}</table></div>`;
+    const copyBtn = $("copy-head");
+    if (copyBtn)
+      copyBtn.onclick = () =>
+        navigator.clipboard &&
+        navigator.clipboard.writeText(head).then(() => {
+          copyBtn.textContent = "Copied";
+        });
+  } catch (e) {
+    out.innerHTML = `<div class="banner bad"><strong>Error (nothing verified):</strong> ${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    document.querySelectorAll("#settings input").forEach((input) => (input.disabled = false));
+  }
+}
+
+$("verify").onclick = verify;
+verify();
+// --- Unsigned builders (never submit) ---
+const parseXlmToStroops = (s) => {
+  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(s).trim());
+  if (!m) throw new Error("amount must be a decimal with at most 7 places");
+  return BigInt(m[1]) * 10000000n + BigInt((m[2] || "").padEnd(7, "0"));
+};
+
+$("c-build").onclick = async () => {
+  const out = $("c-out");
+  try {
+    const worker = $("c-worker").value.trim();
+    if (!/^G[A-Z2-7]{55}$/.test(worker)) throw new Error("worker must be a 56-char G… account strkey");
+    const token = $("c-token").value.trim();
+    if (!/^C[A-Z2-7]{55}$/.test(token)) throw new Error("token must be a 56-char C… SAC strkey");
+    const stroops = parseXlmToStroops($("c-amount").value);
+    if (stroops <= 0n) throw new Error("amount must be positive");
+    const days = Number($("c-days").value);
+    if (!Number.isFinite(days) || days <= 0) throw new Error("deadline days must be positive");
+    const commitment = await sha256Text($("c-deliverable").value);
+    const deadline = Math.floor(Date.now() / 1000) + Math.round(days * 86400);
+    const preview = {
+      unsigned_preview_only: true,
+      network: "Stellar testnet",
+      contract: $("contract").value.trim(),
+      method: "create_latch",
+      args: {
+        funder: "<your funder address — signs in wallet>",
+        worker,
+        token:
+          token +
+          (token === NATIVE_SAC
+            ? " (native XLM SAC)"
+            : " (custom SAC — e.g. testnet USDC; funder needs the asset + trustline)"),
+        amount_stroops: stroops.toString(),
+        amount_units_7dec: fmtAmount(stroops),
+        proof_commitment_sha256: commitment,
+        deadline_unix: deadline,
+        deadline_iso: new Date(deadline * 1000).toISOString(),
+        arbiter: null,
+      },
+      note: "Not signed, not submitted. Share the deliverable text/hash agreement with the worker before funding.",
+    };
+    out.innerHTML = `<div class="banner warn"><strong>Unsigned preview — nothing sent.</strong></div><pre>${esc(JSON.stringify(preview, null, 2))}</pre>`;
+  } catch (e) {
+    out.innerHTML = `<div class="banner bad"><strong>Preview failed:</strong> ${esc(e.message)}</div>`;
+  }
+};
+
+$("p-build").onclick = async () => {
+  const out = $("p-out");
+  const btn = $("p-build");
+  btn.disabled = true;
+  try {
+    const worker = $("p-worker").value.trim();
+    if (!/^G[A-Z2-7]{55}$/.test(worker)) throw new Error("worker must be a 56-char G… account strkey");
+    const latchId = BigInt($("p-latch").value.trim());
+    const milestone = Number($("p-milestone").value.trim());
+    if (latchId < 0n || !Number.isInteger(milestone) || milestone < 0)
+      throw new Error("latch ID and milestone index must be non-negative integers");
+    const contractId = $("contract").value.trim();
+    if (!/^C[A-Z2-7]{55}$/.test(contractId)) throw new Error("contract ID must be a 56-char C… strkey");
+    const proofHashHex = await sha256Text($("p-deliverable").value);
+    const proofHash = Uint8Array.from(proofHashHex.match(/../g).map((h) => parseInt(h, 16)));
+    const server = new StellarSdk.rpc.Server($("rpc").value.trim());
+    const account = await server.getAccount(worker);
+    const contract = new StellarSdk.Contract(contractId);
+    const tx = new StellarSdk.TransactionBuilder(account, {
+      fee: "100000",
+      networkPassphrase: StellarSdk.Networks.TESTNET,
+    })
+      .addOperation(
+        contract.call(
+          "submit_proof",
+          StellarSdk.nativeToScVal(worker, { type: "address" }),
+          StellarSdk.nativeToScVal(latchId, { type: "u64" }),
+          StellarSdk.nativeToScVal(milestone, { type: "u32" }),
+          StellarSdk.nativeToScVal(proofHash, { type: "bytes" }),
+        ),
+      )
+      .setTimeout(300)
+      .build();
+    out.innerHTML = `<div class="banner warn"><strong>Unsigned XDR — not signed, not submitted.</strong>
+      Proof hash <code>${esc(proofHashHex)}</code>. The contract will reject it if it does not match
+      the milestone commitment. Simulate/sign in your own wallet tooling (testnet) if you choose.</div>
+      <pre>${esc(tx.toXDR())}</pre>`;
+  } catch (e) {
+    out.innerHTML = `<div class="banner bad"><strong>XDR build failed (nothing sent):</strong> ${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$("settings").oninput = () => {
+  $("out").textContent = "Settings changed. Fetch the new state to verify it.";
+};

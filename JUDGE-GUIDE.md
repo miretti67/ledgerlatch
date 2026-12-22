@@ -27,13 +27,9 @@ machine-readable record (tx hashes + final state): `demo-output.json`.
 python3 -m http.server -d ui 8080   # then open http://localhost:8080
 ```
 
-The page is a single static file with no build step and works from any
-subpath; once the maintainer enables GitHub Pages (Settings → Pages →
-Deploy from a branch → `/(root)`), the same page is live at
-`https://<owner>.github.io/<repository>/ui/` with nothing to copy.
-Until that step is done there is no hosted link — use the local serve
-above. Opening via `file://` is unreliable (CDN module + `crypto.subtle`
-secure-context rules).
+[Open the verifier on GitHub Pages](https://miretti67.github.io/ledgerlatch/ui/).
+It also works with the local server above. Keep the scripts and assets in
+the `ui/` directory together. Web Crypto requires HTTPS or localhost.
 
 The contract ID is prefilled. Click **Fetch state & verify chain**. The page
 reads latch/receipt state via Soroban RPC simulation (read-only) and
@@ -89,6 +85,7 @@ checkpoint cap, mixed disputed+expired+proven settlement. See
   "Tokens / USDC" spells out the testnet-USDC route (trustline, derive the
   testnet SAC address, 7-decimal units) — but no stablecoin latch is
   recorded, and the XLM demo does not prove the USDC trustline/funding flow.
-- The verifier UI is read-only with unsigned create/proof previews — there
-  is no signing wallet UI for creating a latch yet; creation is via the
-  contract interface / demo script.
+- The verifier stays read-only with unsigned create/proof previews.
+  To create and manage escrows, serve the repo root and visit `/app/`.
+  Connect Freighter on Stellar testnet to sign. Disconnected previews
+  are unsigned and never sent.

@@ -1,0 +1,481 @@
+.workhead,
+.checkout,
+.ms-heading,
+.ms {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.workhead {
+  margin: 5vw 0 3.5vw;
+  align-items: baseline;
+}
+h1 {
+  font-size: clamp(44px, 6.55vw, 101px);
+  letter-spacing: -0.075em;
+}
+.workhead .eyebrow {
+  color: #ccc;
+}
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 2.12fr) minmax(250px, 1fr);
+  gap: 6%;
+}
+.workspace {
+  min-width: 0;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tabs button {
+  border: 1px solid #555;
+  border-bottom: 0;
+  padding: 16px 34px;
+  border-radius: 18px 18px 0 0;
+  color: #ccc;
+}
+.tabs button:hover {
+  color: white;
+  background: #151515;
+}
+.tabs [aria-pressed="true"] {
+  background: var(--paper);
+  color: black;
+  border-color: var(--paper);
+}
+.paper,
+.card,
+.summary {
+  background: var(--paper);
+  color: #080808;
+  border-radius: var(--r);
+  padding: clamp(27px, 3.4vw, 55px);
+}
+#create {
+  border-top-left-radius: 0;
+}
+.paper h2 {
+  margin: 27px 0 15px;
+  font-size: clamp(36px, 3.45vw, 54px);
+}
+.paper p,
+.card p {
+  color: #4e4e4e;
+  max-width: 56ch;
+}
+label {
+  display: block;
+  font-size: 15px;
+  font-weight: 570;
+  margin: 23px 0 8px;
+}
+label span,
+small,
+.mut,
+.meta,
+.muted {
+  color: #636363;
+  font-size: 14px;
+  font-weight: 415;
+}
+input,
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  background: white;
+  border: 1px solid #bdbdbd;
+  border-radius: 10px;
+  padding: 13px 14px;
+  resize: vertical;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: black;
+  outline: 2px solid #aaa;
+  outline-offset: 1px;
+}
+.two,
+.latches,
+.fields,
+.verify-top {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.ms-group,
+.checkout {
+  border-top: 1px solid #ccc;
+  margin-top: 32px;
+  padding-top: 26px;
+}
+.ms-heading button {
+  text-decoration: underline;
+  font-size: 14px;
+}
+.checkout strong {
+  font-weight: 530;
+  font-size: 30px;
+  letter-spacing: -0.05em;
+}
+#add-ms,
+#role {
+  margin-top: 18px;
+}
+#role {
+  font-size: 15px;
+}
+#a-submit,
+#refresh,
+#verify,
+.card button {
+  margin-top: 24px;
+}
+aside {
+  padding-top: 62px;
+  font-size: 16px;
+}
+aside h3,
+.ticket h3 {
+  margin: 24px 0 12px;
+}
+aside p,
+#status {
+  margin: 18px 0;
+  color: #c2c2c2;
+  line-height: 1.46;
+}
+aside a:not(.mono),
+aside button {
+  margin-top: 8px;
+}
+.summary,
+.ticket {
+  padding: 30px;
+  position: relative;
+}
+.summary {
+  margin: 49px 0;
+  clip-path: polygon(0 0, 73% 0, 73% 24%, 100% 24%, 100% 100%, 0 100%);
+}
+.summary p {
+  color: #080808;
+  font-size: clamp(25px, 2.25vw, 36px);
+  letter-spacing: -0.052em;
+  margin: 30px 0;
+}
+.rail {
+  height: 1px;
+  background: currentColor;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 31px 0;
+}
+.rail i {
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.rail i:last-child {
+  border: 1.5px solid currentColor;
+  background: var(--paper);
+}
+.banner:not(#status),
+pre {
+  padding: 18px;
+  border: 1px solid #989898;
+  border-radius: 13px;
+  margin-top: 20px;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+}
+.banner a,
+.card a,
+#build a {
+  text-decoration: underline;
+}
+#status.bad {
+  color: #ffc8bc;
+}
+.paper .bad,
+.card .bad {
+  color: #852915;
+}
+pre {
+  max-height: 300px;
+  overflow: auto;
+  white-space: pre-wrap;
+  background: #111;
+  color: white;
+}
+#explorer,
+#out {
+  margin-top: 28px;
+}
+#explorer {
+  overflow-x: auto;
+}
+#explorer h3,
+#out > h3 {
+  margin: 30px 0 14px;
+  font-size: 26px;
+}
+table {
+  border-collapse: collapse;
+  font-size: 14px;
+  width: 100%;
+  text-align: left;
+}
+td,
+th {
+  border-bottom: 1px solid #ccc;
+  padding: 16px 14px 16px 0;
+}
+td code {
+  display: block;
+  min-width: 175px;
+  font-size: 12px;
+}
+.tablewrap,
+.chain {
+  overflow: auto;
+}
+caption {
+  text-align: left;
+  font-weight: 590;
+}
+.verify-top {
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  align-items: center;
+}
+.ticket {
+  background: #0a0a0a;
+  color: white;
+  border-radius: 16px;
+  padding: 35px;
+}
+.ticket:before,
+.ticket:after {
+  content: "";
+  background: var(--paper);
+  height: 22px;
+  width: 22px;
+  border-radius: 50%;
+  position: absolute;
+  top: 51%;
+  left: -11px;
+}
+.ticket:after {
+  left: auto;
+  right: -11px;
+}
+.ticket small {
+  color: #bbb;
+}
+.ticket .rail i:last-child {
+  background: black;
+}
+.ticket .mono {
+  font-size: 24px;
+}
+details {
+  border-top: 1px solid #666;
+  padding-top: 24px;
+  margin-top: 36px;
+}
+summary {
+  font-size: clamp(19px, 1.8vw, 29px);
+  letter-spacing: -0.04em;
+  font-weight: 500;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+}
+summary:after {
+  content: "+";
+}
+details[open] > summary:after {
+  content: "−";
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+details > p {
+  margin: 22px 0;
+  max-width: 76ch;
+  color: #ccc;
+}
+#settings {
+  border-color: #ccc;
+}
+#settings summary {
+  font-size: 17px;
+}
+.fields > div:first-child {
+  grid-column: 1/-1;
+}
+.fields input,
+code {
+  font: 14px var(--mono);
+}
+.copybtn {
+  font-size: 13px;
+  text-decoration: underline;
+  margin-left: 10px;
+}
+.latches {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  margin-top: 18px;
+}
+.latch {
+  border: 1px solid #bcbcbc;
+  padding: 23px;
+  border-radius: 16px;
+  min-width: 0;
+}
+.latch h3,
+.card h3 {
+  font-size: 23px;
+  letter-spacing: -0.04em;
+  line-height: 1.24;
+}
+.total {
+  font-size: 26px;
+  letter-spacing: -0.05em;
+  margin: 19px 0 6px;
+}
+.ms {
+  font-size: 15px;
+  border-top: 1px solid #ccc;
+  padding-top: 14px;
+  margin: 14px 0 4px;
+}
+.status {
+  font-size: 13px;
+  font-weight: 600;
+}
+.meta {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.meta:last-child {
+  margin-top: 12px;
+}
+.chain {
+  display: flex;
+  margin: 22px 0 32px;
+}
+.chain > div {
+  min-width: 140px;
+  flex: 1;
+  border-top: 1px dashed;
+  padding-top: 12px;
+}
+.kind {
+  text-transform: capitalize;
+  font-weight: 600;
+}
+.who {
+  font-size: 13px;
+}
+.card h3 {
+  margin: 18px 0;
+}
+.card button {
+  padding: 14px;
+  background: black;
+  color: white;
+  border-radius: 10px;
+}
+.step {
+  font: 12px var(--mono);
+  text-transform: uppercase;
+}
+@media (max-width: 900px) {
+  .desk {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  aside {
+    padding-top: 8px;
+  }
+  .summary {
+    margin: 30px 0;
+  }
+  .tabs button {
+    flex: 1;
+    padding: 14px;
+  }
+  .workhead {
+    margin: 48px 0 32px;
+  }
+  .verify-top {
+    grid-template-columns: 1fr;
+  }
+  .ticket {
+    margin-top: 12px;
+  }
+  .card {
+    padding: 25px;
+  }
+  .desk #create {
+    border-top-right-radius: 0;
+  }
+}
+@media (max-width: 700px) {
+  .two,
+  .fields {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .paper,
+  .card {
+    padding: 23px 18px;
+  }
+  .card {
+    margin-top: 15px;
+  }
+  .checkout .cta {
+    width: 100%;
+  }
+  .tabs button {
+    padding-inline: 6px;
+  }
+  .ticket {
+    padding: 23px;
+  }
+  .ticket .mono {
+    font-size: 19px;
+  }
+  .checkout {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .workhead {
+    gap: 20px;
+  }
+  .workhead .plus {
+    width: 16px;
+    height: 16px;
+  }
+  .latch {
+    padding: 16px;
+  }
+  .bar #connect {
+    max-width: 145px;
+  }
+  .bar #connect .arr {
+    display: none;
+  }
+}
+.ms-group label input {
+  margin-top: 8px;
+  font-weight: 430;
+}
