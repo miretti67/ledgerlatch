@@ -1,5 +1,12 @@
 # LedgerLatch
 
+[![CI](https://github.com/miretti67/ledgerlatch/actions/workflows/ci.yml/badge.svg)](https://github.com/miretti67/ledgerlatch/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**Judges: start with [JUDGE-GUIDE.md](JUDGE-GUIDE.md)** — a 2-minute
+verification path (contract ID, expected verifier banner/head hash, test
+and demo commands, feature map vs the judging criteria).
+
 Milestone escrow for agent/human freelance work on Stellar, where payment
 release is tied to a **proof-hash receipt chain**. Built for Stellar Hacks:
 Full Orbit (testnet; no real funds).
@@ -106,6 +113,7 @@ browser.
 - `ui/index.html` — single-file verifier UI (Stellar JS SDK via CDN,
   Soroban RPC `simulateTransaction` reads, in-browser SHA-256 chain check
   including milestone/bps binding and proof-vs-commitment checks).
+- `JUDGE-GUIDE.md` — 2-minute verification path for judges.
 - `ROUNDS.md` — the Codex review rounds this code went through, what was
   accepted/rejected, and how each point was verified.
 
@@ -166,6 +174,51 @@ Receipt chain head: `54b1b5730a3147502e03a469aec7e64b95094d5dcff67e810e4aa254dee
 | refund_b | [`ea362765fdcd3f64…`](https://stellar.expert/explorer/testnet/tx/ea362765fdcd3f64fad0d84e6aa5fa8ffca17bd16a91407850e7944d8b3ea7a2) | 50000000 (5 XLM) |
 
 Explorer: https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP
+
+## Market fit
+
+**Who it's for.** The first user is a freelance or agent-work marketplace —
+or a pair of strangers doing a one-off job — where the deliverable can be
+agreed as a hash up front: a code release, a dataset, a report file, a
+signed build, a test result. Agents are the sharp end of this: as agents
+get wallets and get hired for tasks, "pay on proof of deliverable" is the
+missing half of agent payments. Spending guardrails cap what an agent can
+spend; LedgerLatch settles what a worker (human or agent) gets paid, only
+when the agreed artifact shows up by the deadline.
+
+**Who pays.** The funder locks the milestone amounts up front (that lock is
+the product: the worker can see the money is real before starting). A
+marketplace integrating LedgerLatch could charge a small fee on latch
+creation or settlement, or sell the arbiter seat as a paid dispute service —
+the contract itself takes no fee today, and no pricing is live.
+
+**Why proof-hash escrow instead of trust or multisig.** Trust fails exactly
+when the two sides are strangers. A 2-of-2 multisig escrow still ends in a
+hostage standoff: either side can refuse to co-sign and freeze the funds.
+LedgerLatch removes the approve button from the happy path — release and
+refund are permissionless and fully determined by on-chain state (hash
+matched before deadline → worker; deadline passed unproven → funder), so
+neither side can block the other. And unlike a chat log, the checkpoint /
+proof / dispute history is hash-chained on-chain, so neither side can
+rewrite what was delivered, or when, after the fact. The optional arbiter
+only enters for genuinely partial delivery, agreed before funds lock.
+
+**Use cases.** Milestone freelance contracts (design file, code module,
+research report per milestone); agent task bounties paid on a deliverable
+hash; data/report purchases where the buyer commits to the hash of the
+agreed artifact; any small job where a custodian's fee or a platform's
+approve step is the friction.
+
+**Honest limits.** No users, waitlist, or integration yet — this is a
+hackathon build on testnet, and the demo escrows XLM (the contract accepts
+any Stellar Asset Contract token, e.g. USDC, but no stablecoin latch is
+recorded here). Agreeing a deliverable hash up front is real friction for
+subjective work, and the arbiter is a trusted party with no discovery or
+reputation layer yet. There is no wallet UI for creating a latch — the
+verifier page is read-only. Those are the next steps, in that order, before
+any mainnet claim.
+
+![LedgerLatch architecture](docs/architecture.svg)
 
 ## Design notes / honest limits
 
