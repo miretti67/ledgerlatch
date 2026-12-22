@@ -125,6 +125,17 @@ def native_balance(public_key: str) -> str:
     return "0"
 
 
+def preflight(tx):
+    """Only retry read-only simulation when the public testnet RPC is busy."""
+    for attempt in range(5):
+        sim = server.simulate_transaction(tx)
+        if not sim.error:
+            return sim
+        if "queue full" not in sim.error.lower() or attempt == 4:
+            raise RuntimeError(f"Simulation failed: {sim.error}")
+        time.sleep(2 ** attempt)
+
+
 def submit(label: str, source: Keypair, build_op) -> object:
     """Build, simulate/prepare, sign, send, poll; return native return value."""
     account = server.load_account(source.public_key)
@@ -134,7 +145,7 @@ def submit(label: str, source: Keypair, build_op) -> object:
     )
     build_op(tx)
     tx = tx.build()
-    tx = server.prepare_transaction(tx)
+    tx = server.prepare_transaction(tx, preflight(tx))
     # Protocol 23+ permits the resource fee in a fee-bump envelope.
     # Testnet rent for a WASM upload can exceed the inner uint32 fee.
     if tx.transaction.fee > 0xFFFF_FFFF:
@@ -208,6 +219,8 @@ def main():
             "Use --out <other-file> for a rerun, or --force to replace it."
         )
 
+    if server.get_network().passphrase != PASSPHRASE:
+        raise RuntimeError("Expected Stellar testnet")
     funder, worker, arbiter = load_or_create_keys()
     print(f"funder={funder.public_key}\nworker={worker.public_key}\n"
           f"arbiter={arbiter.public_key}")
@@ -330,9 +343,7 @@ def main():
             .set_timeout(30)
             .build()
         )
-        sim = server.simulate_transaction(tx)
-        if sim.error:
-            raise RuntimeError(f"view {fn} simulation failed: {sim.error}")
+        sim = preflight(tx)
         return scval.to_native(xdr.SCVal.from_xdr(sim.results[0].xdr))
 
     state = {

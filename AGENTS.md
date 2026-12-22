@@ -6,9 +6,9 @@ proof-hash receipt chain. Testnet only; no real funds.
 ## Verify (fastest first)
 
 1. `JUDGE-GUIDE.md` — 2-minute verification: deployed contract
-   `CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6`, expected
+   `CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC`, expected
    verifier banner and chain head hash.
-2. `cargo test` — 44 unit tests (Rust ≥ 1.91, host target; no Stellar CLI
+2. `cargo test` — 49 unit tests (Rust ≥ 1.91, host target; no Stellar CLI
    needed for tests).
 3. Verifier UI: `python3 -m http.server -d ui 8080`, open
    http://localhost:8080, click **Fetch state & verify chain** (read-only
@@ -31,7 +31,7 @@ It refuses to overwrite the recorded `demo-output.json` without `--force`.
 
 ## Layout
 
-- `src/lib.rs` — contract; `src/test.rs` — 44 tests.
+- `src/lib.rs` — contract; `src/test.rs` — 49 tests.
 - `demo.py` / `demo-output.json` — recorded testnet lifecycle + tx hashes.
 - `ui/index.html` — static receipt-chain verifier.
 - `README.md` — design, market fit, honest limits. `ROUNDS.md` — review

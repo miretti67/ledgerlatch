@@ -50,6 +50,34 @@ def verify(run):
     return previous.hex()
 
 
+def verify_agent(folder, run):
+    """Verify the published single-job extension to the A/B/C run."""
+    job = json.loads((folder / "agent-output.json").read_text())
+    latch = job["latch"]
+    proof = job["receipt"]
+    reveal = sha256((folder / "export.csv").read_bytes()).digest()
+    require(job["contract_id"] == run["contract_id"] and job["network"] == run["network"], "wrong network or contract")
+    require(latch["terms_hash"] == sha256((folder / "terms.txt").read_bytes()).hexdigest(), "terms mismatch")
+    require(latch["token"] == run["xlm_sac"] and len(latch["milestones"]) == 1, "wrong job terms")
+    m = latch["milestones"][0]
+    require(m["status"] == "Released" and m["amount"] == 200000000, "wrong payout")
+    require(m["proof_commitment"] == sha256(reveal).hexdigest(), "commitment mismatch")
+    require(proof["hash"] == reveal.hex() and proof["kind"] == "Proof", "reveal mismatch")
+    require(proof["index"] == 5 and job["latch_id"] == proof["latch_id"] == 3, "agent job mismatch")
+    require(proof["milestone_index"] == 0 and proof["worker_bps"] is None, "wrong milestone")
+    require(proof["prev_hash"] == run["final_state"]["head_hash"], "broken link")
+    encoded = struct.pack(">QBII32sQ", 3, 1, 0, 0xffffffff, reveal, proof["timestamp"])
+    head = sha256(bytes.fromhex(proof["prev_hash"]) + encoded).hexdigest()
+    tx = job["transactions"]
+    require(head == proof["receipt_hash"] == tx["reveal"]["result"], "bad receipt")
+    require(tx["lock"]["result"] == "3" and tx["release"]["result"] == "200000000", "wrong payment")
+    return head
+
+
 if __name__ == "__main__":
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).with_name("demo-output.json")
-    print("PASS · recorded run · 5 receipts ·", verify(json.loads(path.read_text())))
+    root = Path(__file__).resolve().parent
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "demo-output.json"
+    recorded = json.loads(path.read_text())
+    print("PASS · recorded A–C · 5 receipts ·", verify(recorded))
+    if len(sys.argv) == 1:
+        print("PASS · including agent job · 6 receipts ·", verify_agent(root / "examples/agent", recorded))

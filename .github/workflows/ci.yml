@@ -19,5 +19,7 @@ jobs:
           targets: wasm32v1-none
       - name: Cache cargo registry and build artifacts
         uses: Swatinem/rust-cache@v2
-      - name: Run unit tests (44)
+      - name: Run unit tests (49)
         run: cargo test --locked
+      - name: Recompute recorded payment evidence
+        run: python3 verify_demo.py
