@@ -8,6 +8,7 @@ milestone. Keep the gap and the square intact. Use the original outlines.
 
 | Use | Asset |
 |---|---|
+| Isolated C6 Release | [Vector](C6-Release.svg) · [Transparent PNG, 1024 × 1024](C6-Release.png) |
 | Mark | [Black](logo.svg) · [White](../ui/assets/mark.svg) |
 | Wordmark | [Black](wordmark.svg) · [White](../ui/assets/wordmark.svg) |
 | Profile | [1024 × 1024](avatar.png) |
@@ -15,7 +16,7 @@ milestone. Keep the gap and the square intact. Use the original outlines.
 | Social card | [1200 × 630](og-card.png) |
 | Browser | [Favicon](../ui/assets/icon.svg) |
 
-Use black, off-white, Inter and monospaced data labels. Preserve clear space
+Use charcoal and warm off-white surfaces with Inter and monospaced data labels. Preserve clear space
 at least as wide as the detached square. Use the icon alone at small sizes.
 Keep amounts, hashes and state labels separate. A receipt is evidence of
 a reveal. A payment is evidenced by the settlement transaction.
