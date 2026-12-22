@@ -14,7 +14,8 @@ const fmt = (raw) => {
   const v = BigInt(raw);
   return `${v / 10000000n}.${String(v % 10000000n).padStart(7, "0")}`;
 };
-const norm = (v) => (Array.isArray(v) ? v[0] : v && typeof v === "object" && "tag" in v ? v.tag : v);
+const norm = (v) =>
+  Array.isArray(v) ? v[0] : v && typeof v === "object" && "tag" in v ? v.tag : v;
 
 let wallet = null;
 let busy = false;
@@ -32,7 +33,9 @@ function resetOutput() {
 function walletUI() {
   $("connect").textContent = wallet ? "Disconnect" : "Connect Freighter";
   $("wallet-action").textContent = wallet ? "Disconnect wallet" : "Connect Freighter";
-  $("wallet-state").textContent = wallet ? wallet.slice(0, 6) + "…" + wallet.slice(-4) : "Disconnected";
+  $("wallet-state").textContent = wallet
+    ? wallet.slice(0, 6) + "…" + wallet.slice(-4)
+    : "Disconnected";
   $("wallet-state").title = wallet || "";
   $("c-submit").textContent = wallet ? "Lock payment" : "Preview payment";
   $("a-submit").textContent = wallet ? "Review in Freighter" : "Preview transaction";
@@ -85,11 +88,17 @@ const actions = {
   checkpoint: ["Worker · Record progress without releasing funds.", "Checkpoint text"],
   release: ["Anyone can trigger payment of every proven milestone to the worker."],
   refund: ["Return expired, unproven funds to the funder."],
-  dispute: ["Funder or worker · Raise a dispute for a milestone with a named arbiter.", "Evidence text"],
+  dispute: [
+    "Funder or worker · Raise a dispute for a milestone with a named arbiter.",
+    "Evidence text",
+  ],
   timeout: [
     "Anyone · Split a disputed payment equally seven days after the dispute opened. An odd stroop goes to the payer.",
   ],
-  resolve: ["Arbiter · Divide the disputed milestone between the worker and funder.", "Ruling text"],
+  resolve: [
+    "Arbiter · Divide the disputed milestone between the worker and funder.",
+    "Ruling text",
+  ],
 };
 function operation() {
   const key = $("operation").value;
@@ -107,25 +116,52 @@ function operation() {
 }
 $("operation").onchange = operation;
 operation();
-function tab() {
-  const selected = ["activity", "manage"].includes(location.hash.slice(1))
-    ? location.hash.slice(1)
-    : "create";
+function tab(focus = true) {
+  const route =
+    location.hash.slice(1) ||
+    (new URLSearchParams(location.search).has("amount") ? "create" : "start");
+  const selected =
+    route === "receive"
+      ? "manage"
+      : ["create", "manage", "activity", "explore"].includes(route)
+        ? route
+        : "start";
+  const intro = selected === "start" || selected === "explore";
+  $("start").hidden = selected !== "start";
+  $("explore").hidden = selected !== "explore";
+  $("workspace").hidden = intro;
+  $("restart").hidden = selected !== "explore";
+  $("connect").hidden = intro || selected !== "manage";
+  $("wallet-tools").hidden = selected !== "manage";
+  $("setup-help").hidden = selected !== "create";
+  if (route === "receive" && $("operation").value !== "proof") {
+    $("operation").value = "proof";
+    operation();
+  }
+  $("task").textContent =
+    selected === "activity"
+      ? "Payment activity"
+      : selected === "manage"
+        ? "Manage a payment"
+        : "Let’s set up the agreement.";
   document.querySelectorAll("[data-tab]").forEach((b) => {
     const active = b.dataset.tab === selected;
     b.setAttribute("aria-pressed", String(active));
     $(b.dataset.tab).hidden = !active;
   });
   if (selected === "activity" && !$("explorer").hasChildNodes()) refresh();
+  if (focus) {
+    (intro ? $(selected).querySelector("h1") : $("task")).focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 }
 document.querySelectorAll("[data-tab]").forEach(
   (b) =>
     (b.onclick = () => {
-      history.pushState(null, "", "#" + b.dataset.tab);
-      tab();
+      location.hash = b.dataset.tab;
     }),
 );
-window.addEventListener("popstate", tab);
+window.addEventListener("hashchange", () => tab());
 $("create").oninput = () => {
   $("c-out").replaceChildren();
 };
@@ -190,7 +226,8 @@ async function submit(out, method, args) {
       networkPassphrase: StellarSdk.Networks.TESTNET,
       address: wallet,
     });
-    if (signed.error || !signed.signedTxXdr) throw Error(signed.error?.message || "Signing cancelled.");
+    if (signed.error || !signed.signedTxXdr)
+      throw Error(signed.error?.message || "Signing cancelled.");
     const signedXdr = signed.signedTxXdr;
     const reviewed = StellarSdk.TransactionBuilder.fromXDR(signedXdr, network);
     if (hex(reviewed.hash()) !== hex(tx.hash()) || !reviewed.signatures.length)
@@ -310,7 +347,8 @@ $("c-submit").onclick = async () => {
     const worker = $("c-worker").value.trim(),
       arb = $("c-arbiter").value.trim();
     if (!/^G[A-Z2-7]{55}$/.test(worker)) throw new Error("worker must be a G… address");
-    if (arb && !/^G[A-Z2-7]{55}$/.test(arb)) throw new Error("arbiter must be a G… address or empty");
+    if (arb && !/^G[A-Z2-7]{55}$/.test(arb))
+      throw new Error("arbiter must be a G… address or empty");
     const specs = [];
     for (const el of document.querySelectorAll(".ms-group")) {
       const amount = parseXlm(
@@ -322,7 +360,8 @@ $("c-submit").onclick = async () => {
       const isFile = el.querySelector(".ms-mode").value === "file";
       const file = el.querySelector(".ms-file").files[0];
       if (isFile && !file) throw Error("Choose the agreed file.");
-      if (!isFile && !value.trim()) throw Error("Provide a commitment or text for every milestone.");
+      if (!isFile && !value.trim())
+        throw Error("Provide a commitment or text for every milestone.");
       if (!isFile && !isText && !/^[0-9a-f]{64}$/i.test(value.trim()))
         throw Error("A public commitment must contain 64 hexadecimal characters.");
       const commitment = isFile
@@ -330,10 +369,15 @@ $("c-submit").onclick = async () => {
         : isText
           ? await digest(await sha256(value))
           : Uint8Array.from(value.trim().match(/../g), (pair) => parseInt(pair, 16));
-      if (specs.some((spec) => hex(StellarSdk.scValToNative(spec).proof_commitment) === hex(commitment)))
+      if (
+        specs.some(
+          (spec) => hex(StellarSdk.scValToNative(spec).proof_commitment) === hex(commitment),
+        )
+      )
         throw Error("Use a distinct commitment for each milestone. A reveal can be reused.");
       const days = Number(el.querySelector(".ms-days").value);
-      if (!Number.isSafeInteger(days) || days < 1) throw new Error("deadline days must be positive");
+      if (!Number.isSafeInteger(days) || days < 1)
+        throw new Error("deadline days must be positive");
       const deadline = BigInt(Math.floor(Date.now() / 1000) + Math.round(days * 86400));
       specs.push(
         StellarSdk.xdr.ScVal.scvMap([
@@ -444,7 +488,10 @@ async function refresh() {
       const r = await callView("get_receipt", u64(i));
       if (norm(r.kind) === "Proof") {
         const milestone = latches[Number(r.latch_id)]?.milestones[r.milestone_index];
-        if (!milestone || hex(await digest(new Uint8Array(r.hash))) !== hex(milestone.proof_commitment))
+        if (
+          !milestone ||
+          hex(await digest(new Uint8Array(r.hash))) !== hex(milestone.proof_commitment)
+        )
           chainOk = false;
       }
       // recompute link: SHA256(prev||latch_be64||kind||ms_be32|FFFFFFFF||bps_be32|FFFFFFFF||hash||ts_be64)
@@ -497,4 +544,4 @@ async function refresh() {
   }
 }
 $("refresh").onclick = refresh;
-tab();
+tab(false);

@@ -642,3 +642,164 @@ aside {
 code {
   overflow-wrap: anywhere;
 }
+
+/* Choose an intent before asking for a wallet. */
+.intent {
+  display: grid;
+  grid-template-columns: 1.13fr 1fr;
+  gap: 6%;
+  align-items: center;
+  margin: clamp(52px, 6vw, 95px) auto;
+}
+.intent h1,
+#explore h1 {
+  font-size: clamp(48px, 5.6vw, 82px);
+  letter-spacing: -0.068em;
+  margin: 25px 0 36px;
+}
+.paths {
+  display: grid;
+  gap: 12px;
+}
+.paths a {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 21px 24px;
+  line-height: 1.25;
+  background: var(--surface);
+  border-radius: 21px;
+  font-size: clamp(20px, 1.62vw, 25px);
+  letter-spacing: -0.04em;
+  font-weight: 510;
+  transition: background 0.2s;
+}
+.paths small {
+  display: block;
+  margin-top: 5px;
+  letter-spacing: -0.012em;
+  font-size: 15px;
+  color: #c1c4ba;
+}
+.path-arrow {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-content: center;
+  background: #40433e;
+  border-radius: 50%;
+  flex: none;
+  font-size: 24px;
+}
+.paths a:first-child {
+  background: var(--paper);
+  color: var(--ink);
+}
+.paths a:first-child small {
+  color: #585c54;
+}
+.paths a:first-child .path-arrow {
+  background: var(--ink);
+  color: var(--paper);
+}
+.paths a:hover {
+  background: #383b36;
+}
+.paths a:first-child:hover {
+  background: #ebeae1;
+}
+.intent .gesture {
+  border-radius: 32px;
+  overflow: hidden;
+  align-self: stretch;
+  display: grid;
+  align-items: center;
+  background: radial-gradient(ellipse at 27% 35%, #3d4039 0%, #292b27 42%, #1c1e1c 100%);
+}
+.gesture img {
+  display: block;
+  width: 100%;
+  mix-blend-mode: screen;
+}
+.existing {
+  margin-top: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.existing a {
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#explore {
+  max-width: 860px;
+  margin: 60px auto;
+}
+#explore ol {
+  margin: 28px 0;
+  padding-left: 1.4em;
+}
+#explore li {
+  margin: 18px 0;
+  padding-left: 8px;
+}
+#explore .inline {
+  margin: 18px;
+}
+#setup-help h3 {
+  margin-top: 0;
+}
+#task {
+  font-size: clamp(38px, 4.1vw, 62px);
+}
+#task:focus,
+main h1[tabindex]:focus {
+  outline: 0;
+}
+@media (max-width: 850px) {
+  .intent {
+    grid-template-columns: 1fr;
+    margin: 46px 0;
+    gap: 28px;
+  }
+  .intent .gesture {
+    display: none;
+  }
+  .intent h1 {
+    font-size: clamp(44px, 11.8vw, 68px);
+    margin: 22px 0 30px;
+  }
+  .paths a {
+    padding: 19px 15px;
+    gap: 12px;
+    font-size: 19px;
+    border-radius: 17px;
+  }
+  .paths small {
+    font-size: 14px;
+    line-height: 1.42;
+  }
+  .path-arrow {
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+  }
+  .existing {
+    margin: 25px 0;
+  }
+  .existing a {
+    padding: 5px 0;
+  }
+  .existing a:first-of-type {
+    margin-left: 0;
+  }
+  .existing span {
+    width: 100%;
+  }
+  #explore .inline {
+    margin-left: 0;
+  }
+}
