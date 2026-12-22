@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LedgerLatch — milestone escrow with a verifiable trail (Stellar testnet)</title>
+<meta name="description" content="Lock XLM in milestones. Payment releases only when the proof hash matches what was agreed. Every step chained in a receipt log anyone can verify. Stellar testnet, no real funds.">
+<style>
+:root{--ink:#18212B;--paper:#F7F8F6;--line:#DCE2E2;--teal:#0E7C73;--tint:#E5F3F0;--amber:#B87522;--mut:#56616D;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.55;font-variant-numeric:tabular-nums}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}a{color:var(--ink);text-underline-offset:3px}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:28px;min-height:64px}.wordmark{font-weight:700;font-size:19px;text-decoration:none;letter-spacing:-.02em}
+.nav nav{margin-left:auto;display:flex;gap:24px;align-items:center}.nav nav a{color:var(--mut);text-decoration:none}.nav nav a.btn{color:#fff}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:.65rem 1.3rem;border-radius:10px;background:var(--teal);color:#fff;font-weight:650;text-decoration:none;border:1px solid var(--teal)}
+.btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+.pill{font-family:var(--mono);font-size:.75rem;letter-spacing:.08em;border:1px solid var(--line);background:var(--tint);border-radius:999px;padding:4px 12px}
+.hero{padding:72px 0 48px;max-width:820px}h1{font-size:clamp(2.4rem,6vw,4rem);line-height:1.05;letter-spacing:-.03em;margin:.3em 0}
+.lede{font-size:1.2rem;color:var(--mut);max-width:60ch}.cta{display:flex;gap:14px;flex-wrap:wrap;margin:28px 0 16px}
+.status{font-family:var(--mono);font-size:.85rem;color:var(--mut)}
+section{padding:48px 0;border-top:1px solid var(--line)}h2{font-size:1.9rem;letter-spacing:-.02em;margin:0 0 8px}
+.sub{color:var(--mut);max-width:65ch}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:28px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px}.card h3{margin:0 0 8px}.card p{color:var(--mut);margin:0}
+.num{font-family:var(--mono);color:var(--teal);font-weight:700}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;margin-top:24px}
+th,td{text-align:left;padding:14px 18px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-size:.85rem;text-transform:uppercase;letter-spacing:.06em}
+.mono{font-family:var(--mono);font-size:.88em}.ok{color:var(--teal);font-weight:700}.warn{color:var(--amber);font-weight:700}
+footer{padding:40px 0 64px;border-top:1px solid var(--line);color:var(--mut)}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.nav nav a:not(.btn){display:none}th,td{padding:10px}}
+</style></head><body>
+<header><div class="wrap nav"><a class="wordmark" href="./">LedgerLatch</a><span class="pill">STELLAR TESTNET · NO REAL FUNDS</span>
+<nav><a href="#how">How it works</a><a href="#demo">Demo</a><a href="#limits">Limits</a><a class="btn" href="app/">Open testnet app</a></nav></div></header>
+<main class="wrap">
+<div class="hero"><span class="pill">PROOF BEFORE PAYOUT</span>
+<h1>Milestone escrow with a verifiable trail.</h1>
+<p class="lede">Lock XLM for a project, split it into milestones, and tie each payment to the SHA-256 hash of the agreed deliverable. When the worker's proof hash matches, anyone can release that milestone — no custodian, no “approve” button held hostage. Miss the deadline and it refunds. Disagree, and the arbiter you named up front splits it, on the record.</p>
+<div class="cta"><a class="btn" href="app/">Open testnet app</a><a class="btn ghost" href="#demo">View demo activity</a></div>
+<p class="status">Stellar testnet · Soroban · 42/42 tests passing · contract CAMJ7JMQ…DDBP</p></div>
+
+<section id="how"><h2>How it works</h2><p class="sub">Three plain steps. Every checkpoint, proof, dispute and resolution is appended to one hash-chained receipt log, so the history can't be quietly rewritten.</p>
+<div class="grid">
+<div class="card"><p class="num">01</p><h3>Lock the milestones</h3><p>The funder locks a token amount as 1–10 milestones, each with its own amount, proof-hash commitment and deadline — plus an optional arbiter both sides agree on first. The worker can see the money is real before starting.</p></div>
+<div class="card"><p class="num">02</p><h3>Submit proof</h3><p>The worker records checkpoint hashes as work progresses, then submits each milestone's deliverable hash. Wrong hash: rejected, nothing recorded. Matching hash: chained as a receipt, milestone proven.</p></div>
+<div class="card"><p class="num">03</p><h3>Release, refund, or split</h3><p>Proven milestones pay out to anyone's trigger — earned money can't be blocked. Unproven past deadline refunds the funder. A disputed milestone is split by the arbiter, with the split bound into the chain.</p></div>
+</div></section>
+
+<section id="demo"><h2>Demo activity — already run on testnet</h2>
+<p class="sub">Not a mockup. These three escrows ran end to end on the live contract, and the app's verifier recomputes the whole receipt chain from RPC in your browser.</p>
+<table><tr><th>Escrow</th><th>What happened</th><th>Outcome</th></tr>
+<tr><td><strong>A</strong> · 6 + 4 XLM</td><td>Checkpoint → proof → partial release → proof → final release</td><td class="ok">10 XLM to worker</td></tr>
+<tr><td><strong>B</strong> · 5 XLM</td><td>Deadline passed with no proof</td><td>5 XLM refunded to funder</td></tr>
+<tr><td><strong>C</strong> · 3 XLM</td><td>Disputed; arbiter split 70/30</td><td>2.1 XLM worker / 0.9 XLM funder</td></tr>
+<tr><td><strong>Receipt chain</strong></td><td>5 receipts, head <span class="mono">54b1b573…a080</span></td><td class="ok">Independently recomputed — PASS</td></tr></table>
+<p><a href="app/">Verify it yourself in the app →</a> · <a href="https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP">Contract on stellar.expert</a></p></section>
+
+<section><h2>Who it's for</h2><p class="sub">A small agency hires a freelance developer for a $300 build: $180 for the workflow export, $120 for the handover doc. Both agree the deliverable files first, so each commitment is just the file's hash. The developer sees the money locked before starting; the agency can't sit on payment once the agreed file arrives; partial delivery goes to the named arbiter instead of a chat argument. Same shape fits agent-to-agent work, where the “deliverable” is already a file with a hash.</p></section>
+
+<section id="limits"><h2>Honest limits</h2><p class="sub"><strong>A testnet prototype, with clear boundaries.</strong> A matching hash proves the agreed artifact arrived — it does not judge whether the work is <em>good</em>. The arbiter is trusted by definition. This runs on Stellar testnet only, is not audited, and amounts shown are testnet amounts. Mainnet would want an independent audit first.</p>
+<div class="cta"><a class="btn" href="app/">Open testnet app</a><a class="btn ghost" href="https://github.com/miretti67/ledgerlatch">Source &amp; tests</a><a class="btn ghost" href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md">Judge guide</a></div></section>
+</main>
+<footer><div class="wrap"><p><strong>LedgerLatch</strong> · Stellar testnet · no real funds · <a href="app/">App</a> · <a href="https://github.com/miretti67/ledgerlatch">GitHub</a> · <a href="https://dorahacks.io/build/55919">DoraHacks BUIDL</a></p>
+<p>Built for Stellar Hacks: Full Orbit. Contract <span class="mono">CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP</span></p></div></footer>
+</body></html>

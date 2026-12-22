@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LedgerLatch app — Stellar testnet</title>
+<style>
+:root{--ink:#18212B;--paper:#F7F8F6;--line:#DCE2E2;--teal:#0E7C73;--tint:#E5F3F0;--amber:#B87522;--red:#B42318;--mut:#56616D;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.5}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px 64px}a{color:var(--ink)}
+header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);z-index:5}
+.nav{display:flex;align-items:center;gap:16px;min-height:64px;flex-wrap:wrap;padding:8px 0}
+.wordmark{font-weight:700;font-size:19px;text-decoration:none}.sp{margin-left:auto}
+.pill{font-family:var(--mono);font-size:.75rem;letter-spacing:.08em;border:1px solid var(--line);background:var(--tint);border-radius:999px;padding:4px 12px}
+.btn,button{display:inline-flex;align-items:center;min-height:44px;padding:.55rem 1.1rem;border-radius:10px;background:var(--teal);color:#fff;font-weight:650;border:1px solid var(--teal);cursor:pointer;font-family:var(--sans);font-size:.95rem;text-decoration:none}
+button.ghost,.btn.ghost{background:#fff;color:var(--ink);border-color:var(--line)}button:disabled{opacity:.55;cursor:wait}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;margin-top:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+label{display:block;font-weight:600;margin:14px 0 6px;font-size:.92rem}
+input,select{width:100%;min-height:44px;padding:.55rem .7rem;border:1px solid var(--line);border-radius:10px;font-family:var(--sans);font-size:1rem;background:#fff}
+.mono{font-family:var(--mono);font-size:.85em;overflow-wrap:anywhere}.mut{color:var(--mut)}
+.banner{border-radius:12px;padding:14px 16px;margin-top:16px;border:1px solid var(--line);background:var(--tint)}
+.banner.warn{background:#FBF3E4}.banner.bad{background:#FDECEA}.banner:empty{display:none}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px;font-size:.8rem}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ms{border:1px solid var(--line);border-radius:12px;padding:14px;margin-top:12px}
+h1{font-size:2rem;letter-spacing:-.02em;margin:28px 0 4px}h2{margin:0 0 6px}
+</style></head><body>
+<header><div class="wrap nav" style="padding-bottom:8px"><a class="wordmark" href="../">LedgerLatch</a>
+<span class="pill">STELLAR TESTNET · NO REAL FUNDS</span><span class="sp"></span>
+<span id="wallet-state" class="mut">No wallet connected</span>
+<button id="connect">Connect Freighter</button></div></header>
+<main class="wrap">
+<h1>Escrow app</h1>
+<p class="mut">Create a milestone escrow, submit proof, release, refund or dispute — signed by your own Freighter wallet on <strong>Stellar testnet</strong>. No wallet? Every action below can still build an <strong>unsigned preview XDR</strong> for review. This page never asks for a seed or key.</p>
+<div id="status" class="banner warn">Checking wallet…</div>
+
+<div class="card"><h2>Live escrows &amp; receipt chain</h2>
+<p class="mut">Read-only, no wallet needed. Contract <span class="mono">CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP</span></p>
+<button id="refresh">Fetch state &amp; verify chain</button>
+<div id="explorer" style="margin-top:16px"><p class="mut">Loading…</p></div></div>
+
+<div class="grid">
+<div class="card"><h2>Create escrow</h2>
+<p class="mut">You are the funder. Amounts in testnet XLM. Each milestone's commitment is the SHA-256 of the deliverable text you agree with the worker.</p>
+<label>Worker address (G…)</label><input id="c-worker" placeholder="G…">
+<label>Arbiter address (optional, G…)</label><input id="c-arbiter" placeholder="Leave empty for none">
+<div id="milestones"></div>
+<button class="ghost" id="add-ms" style="margin-top:14px">+ Add milestone</button>
+<p class="mut" id="c-total"></p>
+<button id="c-submit">Create escrow</button>
+<div id="c-out"></div></div>
+
+<div class="card"><h2>Act on an escrow</h2>
+<label>Escrow (latch) ID</label><input id="a-latch" type="number" min="0" value="0">
+<label>Milestone index</label><input id="a-ms" type="number" min="0" value="0">
+<label>Deliverable / evidence / ruling text (hashed in your browser)</label><input id="a-text" placeholder="Exact agreed deliverable text">
+<label>Worker share for dispute resolution (basis points, 7000 = 70%)</label><input id="a-bps" type="number" min="0" max="10000" value="7000">
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+<button data-act="proof">Submit proof (worker)</button>
+<button data-act="checkpoint" class="ghost">Checkpoint (worker)</button>
+<button data-act="release" class="ghost">Release proven</button>
+<button data-act="refund" class="ghost">Refund expired</button>
+<button data-act="dispute" class="ghost">Raise dispute</button>
+<button data-act="resolve" class="ghost">Resolve dispute (arbiter)</button>
+</div><div id="a-out"></div></div>
+</div>
+<p class="mut" style="margin-top:24px">Source: <a href="https://github.com/miretti67/ledgerlatch">github.com/miretti67/ledgerlatch</a> · Loads pinned Stellar JS SDK 17.5.0 from jsDelivr; talks to Soroban testnet RPC. Signing happens only inside Freighter — check the network says Testnet before approving.</p>
+</main>
+<script type="module">
+import * as StellarSdk from "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm";
+const $=id=>document.getElementById(id);
+const CONTRACT="CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP";
+const NATIVE_SAC="CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
+const RPC="https://soroban-testnet.stellar.org";
+const READ_SOURCE="GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ";
+const server=new StellarSdk.rpc.Server(RPC);
+const esc=v=>String(v).replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+const fmt=raw=>{const v=BigInt(raw);return `${v/10000000n}.${String(v%10000000n).padStart(7,"0")}`};
+const norm=v=>Array.isArray(v)?v[0]:(v&&typeof v==="object"&&"tag"in v?v.tag:v);
+let wallet=null;
+const freighter=()=>window.freighterApi||window.freighter||null;
+function setStatus(html,cls=""){const s=$("status");s.className="banner "+cls;s.innerHTML=html}
+(function(){const f=freighter();setStatus(f?"<strong>Freighter detected.</strong> Connect to sign testnet transactions, or use unsigned previews.":"<strong>No Freighter detected — read-only + unsigned preview mode.</strong> Install Freighter and switch it to Testnet to sign. Nothing here can move funds without your wallet.","warn")})();
+$("connect").onclick=async()=>{try{const f=freighter();if(!f)throw new Error("Freighter extension not found");
+ if(f.requestAccess){const r=await f.requestAccess();wallet=r.address||r}else if(f.getAddress){const r=await f.getAddress();wallet=r.address||r}
+ if(!wallet)throw new Error("No address returned");
+ $("wallet-state").innerHTML="Connected <span class='mono'>"+esc(wallet.slice(0,6)+"…"+wallet.slice(-4))+"</span>";
+ setStatus("<strong>Connected:</strong> <span class='mono'>"+esc(wallet)+"</span> — confirm Freighter network is <strong>Testnet</strong> before signing.");
+}catch(e){setStatus("<strong>Connect failed:</strong> "+esc(e.message),"bad")}};
+async function sha256(text){return new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text)))}
+async function buildTx(source,method,args){
+ const account=await server.getAccount(source);
+ return new StellarSdk.TransactionBuilder(account,{fee:"100000",networkPassphrase:StellarSdk.Networks.TESTNET})
+  .addOperation(new StellarSdk.Contract(CONTRACT).call(method,...args)).setTimeout(300).build();
+}
+async function submit(out,method,args){
+ try{
+  if(!wallet){ // unsigned preview fallback, source = read account placeholder labelled clearly
+    const tx=await buildTx(READ_SOURCE,method,args);
+    out.innerHTML=`<div class="banner warn"><strong>Unsigned preview — nothing signed or sent.</strong> Connect Freighter to submit. (Built against a read-only source account for preview only.)</div><pre>${esc(tx.toXDR())}</pre>`;return;
+  }
+  out.innerHTML="<div class='banner'>Simulating…</div>";
+  let tx=await buildTx(wallet,method,args);
+  tx=await server.prepareTransaction(tx);
+  out.innerHTML="<div class='banner warn'><strong>Review in Freighter</strong> — testnet only. Waiting for your signature…</div>";
+  const f=freighter();const signed=await f.signTransaction(tx.toXDR(),{networkPassphrase:StellarSdk.Networks.TESTNET,address:wallet});
+  const signedXdr=signed.signedTxXdr||signed;
+  const send=await server.sendTransaction(StellarSdk.TransactionBuilder.fromXDR(signedXdr,StellarSdk.Networks.TESTNET));
+  if(send.status==="ERROR")throw new Error("RPC rejected: "+JSON.stringify(send.errorResult||send));
+  out.innerHTML="<div class='banner'>Submitted <span class='mono'>"+esc(send.hash)+"</span> — waiting for confirmation…</div>";
+  for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,2000));const got=await server.getTransaction(send.hash);
+    if(got.status==="SUCCESS"){out.innerHTML=`<div class="banner"><strong>Confirmed on testnet.</strong> Tx <a href="https://stellar.expert/explorer/testnet/tx/${esc(send.hash)}">${esc(send.hash.slice(0,12))}…</a></div>`;refresh();return}
+    if(got.status==="FAILED")throw new Error("Transaction failed on-chain: "+send.hash);}
+  out.innerHTML="<div class='banner warn'>Submitted but not confirmed yet: <span class='mono'>"+esc(send.hash)+"</span></div>";
+ }catch(e){out.innerHTML="<div class='banner bad'><strong>Failed — nothing confirmed:</strong> "+esc(e.message)+"</div>"}
+}
+const addr=a=>StellarSdk.nativeToScVal(a,{type:"address"});
+const u64=n=>StellarSdk.nativeToScVal(BigInt(n),{type:"u64"});
+const u32=n=>StellarSdk.nativeToScVal(Number(n),{type:"u32"});
+// milestones form
+let msCount=0;
+function addMs(){if(msCount>=10)return;const i=msCount++;const d=document.createElement("div");d.className="ms";
+ d.innerHTML=`<strong>Milestone ${i}</strong><label>Amount (XLM)</label><input class="ms-amt" type="number" step="0.0000001" min="0" value="1">
+ <label>Agreed deliverable text (hashed)</label><input class="ms-del" placeholder="e.g. workflow-export-v1.zip contents agreed">
+ <label>Deadline (days from now)</label><input class="ms-days" type="number" min="1" value="7">`;
+ $("milestones").appendChild(d);d.querySelector(".ms-amt").oninput=total;total();}
+function total(){let t=0;document.querySelectorAll(".ms-amt").forEach(x=>t+=Number(x.value)||0);$("c-total").textContent="Total locked: "+t+" testnet XLM across "+msCount+" milestone(s)"}
+$("add-ms").onclick=addMs;addMs();
+const parseXlm=s=>{const m=/^(\d+)(?:\.(\d{1,7}))?$/.exec(String(s).trim());if(!m)throw new Error("bad amount "+s);return BigInt(m[1])*10000000n+BigInt((m[2]||"").padEnd(7,"0"))};
+$("c-submit").onclick=async()=>{const out=$("c-out");try{
+ if(!wallet)throw new Error("Connect Freighter first — creating an escrow needs the funder's signature (preview needs a real source account).");
+ const worker=$("c-worker").value.trim(),arb=$("c-arbiter").value.trim();
+ if(!/^G[A-Z2-7]{55}$/.test(worker))throw new Error("worker must be a G… address");
+ if(arb&&!/^G[A-Z2-7]{55}$/.test(arb))throw new Error("arbiter must be a G… address or empty");
+ const specs=[];
+ for(const el of document.querySelectorAll(".ms")){
+   const amount=parseXlm(el.querySelector(".ms-amt").value);if(amount<=0n)throw new Error("amounts must be positive");
+   const commitment=await sha256(el.querySelector(".ms-del").value);
+   const days=Number(el.querySelector(".ms-days").value);if(!(days>0))throw new Error("deadline days must be positive");
+   const deadline=BigInt(Math.floor(Date.now()/1000)+Math.round(days*86400));
+   specs.push(StellarSdk.xdr.ScVal.scvMap([
+     new StellarSdk.xdr.ScMapEntry({key:StellarSdk.nativeToScVal("amount",{type:"symbol"}),val:StellarSdk.nativeToScVal(amount,{type:"i128"})}),
+     new StellarSdk.xdr.ScMapEntry({key:StellarSdk.nativeToScVal("deadline",{type:"symbol"}),val:StellarSdk.nativeToScVal(deadline,{type:"u64"})}),
+     new StellarSdk.xdr.ScMapEntry({key:StellarSdk.nativeToScVal("proof_commitment",{type:"symbol"}),val:StellarSdk.nativeToScVal(commitment,{type:"bytes"})}),
+   ]));
+ }
+ const args=[addr(wallet),addr(worker),addr(NATIVE_SAC),StellarSdk.xdr.ScVal.scvVec(specs),
+   arb?addr(arb):StellarSdk.xdr.ScVal.scvVoid()];
+ await submit(out,"create_milestone_latch",args);
+}catch(e){out.innerHTML="<div class='banner bad'><strong>"+esc(e.message)+"</strong></div>"}};
+document.querySelectorAll("[data-act]").forEach(b=>b.onclick=async()=>{const out=$("a-out");try{
+ const latch=BigInt($("a-latch").value),ms=Number($("a-ms").value),act=b.dataset.act;
+ const hash=await sha256($("a-text").value);
+ const me=wallet||READ_SOURCE;
+ const map={
+  proof:["submit_proof",[addr(me),u64(latch),u32(ms),StellarSdk.nativeToScVal(hash,{type:"bytes"})]],
+  checkpoint:["submit_checkpoint",[addr(me),u64(latch),StellarSdk.nativeToScVal(hash,{type:"bytes"})]],
+  release:["release",[u64(latch)]],
+  refund:["refund",[u64(latch)]],
+  dispute:["raise_dispute",[addr(me),u64(latch),u32(ms),StellarSdk.nativeToScVal(hash,{type:"bytes"})]],
+  resolve:["resolve_dispute",[addr(me),u64(latch),u32(ms),u32(Number($("a-bps").value)),StellarSdk.nativeToScVal(hash,{type:"bytes"})]],
+ };
+ await submit(out,...map[act]);
+}catch(e){out.innerHTML="<div class='banner bad'><strong>"+esc(e.message)+"</strong></div>"}});
+// explorer + chain verify (read-only)
+async function callView(method,...args){
+ const tx=await buildTx(READ_SOURCE,method,args);
+ const sim=await server.simulateTransaction(tx);
+ if(StellarSdk.rpc.Api.isSimulationError(sim))throw new Error(method+": "+sim.error);
+ return StellarSdk.scValToNative(sim.result.retval);
+}
+async function refresh(){const out=$("explorer");out.innerHTML="<p class='mut'>Fetching from testnet RPC…</p>";try{
+ const lc=Number(await callView("latch_count")),rc=Number(await callView("receipt_count"));
+ const head=hex(await callView("head_hash"));
+ let rows="",prev=new Uint8Array(32),chainOk=true;
+ const KIND={Checkpoint:0,Proof:1,Dispute:2,Resolution:3};
+ for(let i=0;i<rc;i++){const r=await callView("get_receipt",u64(i));
+   // recompute link: SHA256(prev||latch_be64||kind||ms_be32|FFFFFFFF||bps_be32|FFFFFFFF||hash||ts_be64)
+   const buf=new Uint8Array(32+8+1+4+4+32+8);let o=0;buf.set(prev,o);o+=32;
+   const dv=new DataView(buf.buffer);dv.setBigUint64(o,BigInt(r.latch_id));o+=8;
+   buf[o++]=KIND[norm(r.kind)];dv.setUint32(o,r.milestone_index==null?0xFFFFFFFF:Number(r.milestone_index));o+=4;
+   dv.setUint32(o,r.worker_bps==null?0xFFFFFFFF:Number(r.worker_bps));o+=4;
+   buf.set(new Uint8Array(r.hash),o);o+=32;dv.setBigUint64(o,BigInt(r.timestamp));
+   const calc=hex(await crypto.subtle.digest("SHA-256",buf));
+   if(calc!==hex(r.receipt_hash)||hex(r.prev_hash)!==hex(prev))chainOk=false;
+   prev=new Uint8Array(r.receipt_hash);
+   rows+=`<tr><td>${i}</td><td>${esc(norm(r.kind))}</td><td>escrow ${esc(r.latch_id)}${r.milestone_index==null?"":" · ms "+esc(r.milestone_index)}</td><td class="mono">${esc(hex(r.receipt_hash).slice(0,12))}…</td></tr>`;}
+ let latchRows="";
+ for(let i=0;i<lc;i++){const l=await callView("get_latch",u64(i));
+   const ms=l.milestones.map((m,j)=>`ms${j}: ${fmt(m.amount)} XLM — <strong>${esc(norm(m.status))}</strong>`).join("<br>");
+   latchRows+=`<tr><td><strong>${i}</strong></td><td class="mono">${esc(String(l.funder).slice(0,6))}… → ${esc(String(l.worker).slice(0,6))}…</td><td>${ms}</td></tr>`;}
+ out.innerHTML=`<div class="banner ${chainOk?"":"bad"}"><strong>${chainOk?"Chain integrity verified":"CHAIN MISMATCH"}</strong> — ${rc} receipt(s), head <span class="mono">${esc(head.slice(0,12))}…${esc(head.slice(-4))}</span>, ${lc} escrow(s).</div>
+ <h3>Escrows</h3><table><tr><th>ID</th><th>Funder → worker</th><th>Milestones</th></tr>${latchRows}</table>
+ <h3>Receipts</h3><table><tr><th>#</th><th>Kind</th><th>Scope</th><th>Hash</th></tr>${rows}</table>`;
+}catch(e){out.innerHTML="<div class='banner bad'><strong>Fetch failed:</strong> "+esc(e.message)+"</div>"}}
+$("refresh").onclick=refresh;refresh();
+</script></body></html>
