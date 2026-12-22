@@ -500,6 +500,14 @@
                             },
                             {
                               "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": {
+                                "u64": "1700604800"
+                              }
+                            },
+                            {
+                              "key": {
                                 "symbol": "status"
                               },
                               "val": {
@@ -537,6 +545,12 @@
                               "val": {
                                 "bytes": "9e60c2bb16435d5af420abdc990ddd566db86a25e01941dc630c64996a62bb2c"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -580,6 +594,12 @@
                             },
                             {
                               "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
+                            },
+                            {
+                              "key": {
                                 "symbol": "status"
                               },
                               "val": {
@@ -594,6 +614,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {

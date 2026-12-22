@@ -116,6 +116,7 @@ fn recompute_with_bps(env: &Env, r: &Receipt, bps: Option<u32>) -> BytesN<32> {
         ReceiptKind::Proof => 1u8,
         ReceiptKind::Dispute => 2u8,
         ReceiptKind::Resolution => 3u8,
+        ReceiptKind::Timeout => 4u8,
     });
     preimage.append(&Bytes::from_slice(
         env,
@@ -1423,4 +1424,102 @@ fn repeat_refund_after_partial_refund_moves_nothing() {
     assert_eq!(s.client.receipt_count(), receipts);
     assert_eq!(s.client.head_hash(), head);
     assert_eq!(mstatus(&s, id, 1), MilestoneStatus::Open);
+}
+
+#[test]
+fn timeout_boundary_preserves_funds_and_rejects_late_ruling() {
+    let s = setup();
+    let arb = Address::generate(&s.env);
+    let h = hash_of(&s.env, b"evidence");
+    let id = create_with_arbiter(&s, &h, START + 60, &arb);
+    s.env.ledger().set_timestamp(START + 51);
+    s.client.raise_dispute(&s.worker, &id, &0, &h);
+    let at = START + 51 + 604_800;
+    let m = s.client.get_latch(&id).unwrap().milestones.get(0).unwrap();
+    assert_eq!(m.resolve_by, Some(at));
+    s.env.ledger().set_timestamp(at - 1);
+    assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::RefereeWindowOpen)));
+    assert_eq!(balance(&s, &s.client.address), AMOUNT);
+    s.env.ledger().set_timestamp(at);
+    assert_eq!(s.client.try_resolve_dispute(&arb, &id, &0, &8000, &h), Err(Ok(Error::RefereeWindowClosed)));
+    assert_eq!(s.client.receipt_count(), 1);
+    assert_eq!(s.client.timeout_dispute(&id, &0), (AMOUNT / 2, AMOUNT / 2));
+    assert!(s.env.auths().is_empty());
+    assert_eq!(balance(&s, &s.worker), AMOUNT / 2);
+    assert_eq!(balance(&s, &s.funder), 10 * AMOUNT - AMOUNT / 2);
+    assert_eq!(balance(&s, &s.client.address), 0);
+    let r = s.client.get_receipt(&1).unwrap();
+    assert_eq!(r.kind, ReceiptKind::Timeout);
+    assert_eq!(r.worker_bps, Some(5000));
+    assert_eq!(r.hash, hash_of(&s.env, b"LedgerLatch/timeout/v1"));
+    assert_eq!(recompute(&s.env, &r), s.client.head_hash());
+    assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::AlreadyFinal)));
+    assert_eq!(s.client.try_resolve_dispute(&arb, &id, &0, &0, &h), Err(Ok(Error::AlreadyFinal)));
+    assert_eq!(s.client.receipt_count(), 2);
+}
+
+#[test]
+fn timely_referee_ruling_excludes_timeout() {
+    let s = setup();
+    let arb = Address::generate(&s.env);
+    let h = hash_of(&s.env, b"ruling");
+    let id = create_with_arbiter(&s, &h, START + 60, &arb);
+    s.client.raise_dispute(&s.funder, &id, &0, &h);
+    s.env.ledger().set_timestamp(START + 604_799);
+    assert_eq!(s.client.resolve_dispute(&arb, &id, &0, &7000, &h), (70_000_000,30_000_000));
+    s.env.ledger().set_timestamp(START + 604_801);
+    assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::AlreadyFinal)));
+    assert_eq!(s.client.get_receipt(&1).unwrap().kind, ReceiptKind::Resolution);
+}
+
+#[test]
+fn timeout_is_per_milestone_and_rounds_remaining_stroop_to_payer() {
+    let s = setup();
+    let arb = Address::generate(&s.env);
+    let h = hash_of(&s.env, b"a");
+    let specs = vec![&s.env, spec(&s.env, 5, h.clone(), START + 60),
+        spec(&s.env, 8, hash_of(&s.env, b"b"), START + 60)];
+    let id = s.client.create_milestone_latch(&s.funder, &s.worker, &s.token, &specs, &Some(arb));
+    assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::NotDisputed)));
+    s.client.raise_dispute(&s.funder, &id, &0, &h);
+    s.env.ledger().set_timestamp(START + 30);
+    s.client.raise_dispute(&s.worker, &id, &1, &h);
+    s.env.ledger().set_timestamp(START + 604_810);
+    assert_eq!(s.client.timeout_dispute(&id, &0), (2,3));
+    assert_eq!(s.client.try_timeout_dispute(&id, &1), Err(Ok(Error::RefereeWindowOpen)));
+    assert_eq!(balance(&s, &s.client.address), 8);
+    s.env.ledger().set_timestamp(START + 604_830);
+    assert_eq!(s.client.timeout_dispute(&id, &1), (4,4));
+    assert_eq!(balance(&s, &s.worker), 6);
+    assert_eq!(balance(&s, &s.funder), AMOUNT * 10 - 6);
+}
+
+#[test]
+fn timeout_never_applies_to_proven_or_expired_open_milestones() {
+    let s = setup();
+    let h = hash_of(&s.env, b"file");
+    let a = create(&s, &h, START + 12);
+    let b = create(&s, &h, START + 12);
+    s.client.submit_proof(&s.worker, &a, &0, &h);
+    s.env.ledger().set_timestamp(START + 700_000);
+    for id in [a,b] {
+        assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::NotDisputed)));
+    }
+    assert_eq!(s.client.release(&a), AMOUNT);
+    assert_eq!(s.client.refund(&b), AMOUNT);
+}
+
+#[test]
+fn terms_digest_survives_payment_and_is_optional() {
+    let s = setup();
+    let h = hash_of(&s.env, b"file");
+    let terms = hash_of(&s.env, b"terms v1");
+    let specs = vec![&s.env, spec(&s.env, AMOUNT, h.clone(), START + 60)];
+    let id = s.client.create_with_terms(&s.funder, &s.worker, &s.token, &specs, &None, &terms);
+    assert_eq!(s.client.try_submit_proof(&s.worker, &id, &0, &terms), Err(Ok(Error::WrongProof)));
+    s.client.submit_proof(&s.worker, &id, &0, &h);
+    s.client.release(&id);
+    assert_eq!(s.client.get_latch(&id).unwrap().terms_hash, Some(terms));
+    let plain = create(&s, &h, START + 60);
+    assert_eq!(s.client.get_latch(&plain).unwrap().terms_hash, None);
 }

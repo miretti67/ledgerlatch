@@ -557,6 +557,12 @@
                             },
                             {
                               "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
+                            },
+                            {
+                              "key": {
                                 "symbol": "status"
                               },
                               "val": {
@@ -594,6 +600,12 @@
                               "val": {
                                 "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -637,6 +649,12 @@
                             },
                             {
                               "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
+                            },
+                            {
+                              "key": {
                                 "symbol": "status"
                               },
                               "val": {
@@ -674,6 +692,12 @@
                               "val": {
                                 "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -717,6 +741,12 @@
                             },
                             {
                               "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
+                            },
+                            {
+                              "key": {
                                 "symbol": "status"
                               },
                               "val": {
@@ -754,6 +784,12 @@
                               "val": {
                                 "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -797,6 +833,12 @@
                             },
                             {
                               "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
+                            },
+                            {
+                              "key": {
                                 "symbol": "status"
                               },
                               "val": {
@@ -834,6 +876,12 @@
                               "val": {
                                 "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -877,6 +925,12 @@
                             },
                             {
                               "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
+                            },
+                            {
+                              "key": {
                                 "symbol": "status"
                               },
                               "val": {
@@ -917,6 +971,12 @@
                             },
                             {
                               "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
+                            },
+                            {
+                              "key": {
                                 "symbol": "status"
                               },
                               "val": {
@@ -931,6 +991,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {

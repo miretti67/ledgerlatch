@@ -20,7 +20,8 @@
 //!   and refund only opens after.
 //! - Disputes (only if an arbiter was named at creation): either party may
 //!   dispute an *open* milestone up to its deadline, freezing it; the arbiter
-//!   then splits it by basis points. A proven milestone cannot be disputed —
+//!   has seven days to rule. At timeout anyone can trigger a 50/50 split.
+//!   A proven milestone cannot be disputed —
 //!   the reveal only establishes knowledge of the digest — and an
 //!   expired milestone cannot be disputed either, so a dispute can never be
 //!   used to block a refund that has already come due.
@@ -47,6 +48,8 @@ const TTL_EXTEND_TO: u32 = 518_400;
 /// Bounds that keep a latch's storage entry and the receipt log sane.
 const MAX_MILESTONES: u32 = 10;
 const MAX_CHECKPOINTS: u32 = 64;
+const REFEREE_WINDOW: u64 = 7 * 24 * 60 * 60;
+const DEFAULT_WORKER_BPS: u32 = 5_000;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -77,6 +80,8 @@ pub enum Error {
     NoOpenMilestone = 23,
     DeadlinesNotIncreasing = 24,
     NotDisputed = 25,
+    RefereeWindowOpen = 26,
+    RefereeWindowClosed = 27,
 }
 
 #[contracttype]
@@ -90,9 +95,9 @@ pub enum MilestoneStatus {
     Released,
     /// Returned to the funder after the deadline. Final.
     Refunded,
-    /// Frozen by a party dispute; only the arbiter can settle it.
+    /// Frozen pending a referee ruling or timeout settlement.
     Disputed,
-    /// Split between worker and funder by the arbiter. Final.
+    /// Split between worker and funder by a ruling or timeout. Final.
     Resolved,
 }
 
@@ -116,6 +121,8 @@ pub enum ReceiptKind {
     Dispute,
     /// Ruling hash supplied by the arbiter when splitting a milestone.
     Resolution,
+    /// Permissionless default settlement after the referee window.
+    Timeout,
 }
 
 /// What the funder specifies per milestone at creation.
@@ -136,6 +143,8 @@ pub struct Milestone {
     pub proof_commitment: BytesN<32>,
     pub deadline: u64,
     pub status: MilestoneStatus,
+    /// Inclusive first ledger timestamp for timeout settlement.
+    pub resolve_by: Option<u64>,
 }
 
 #[contracttype]
@@ -150,6 +159,8 @@ pub struct Latch {
     pub arbiter: Option<Address>,
     pub checkpoint_count: u32,
     pub created_at: u64,
+    /// Optional digest of the exact off-chain terms supplied by the payer.
+    pub terms_hash: Option<BytesN<32>>,
 }
 
 #[contracttype]
@@ -248,6 +259,7 @@ pub struct DisputeResolved {
     pub worker_bps: u32,
     pub worker_amount: i128,
     pub funder_amount: i128,
+    pub timed_out: bool,
     pub receipt_hash: BytesN<32>,
 }
 
@@ -276,7 +288,7 @@ impl LedgerLatch {
                 deadline,
             },
         ];
-        Self::create(env, funder, worker, token, specs, arbiter)
+        Self::create(env, funder, worker, token, specs, arbiter, None)
     }
 
     /// Create a multi-milestone latch (1..=10 milestones, deadlines
@@ -291,7 +303,20 @@ impl LedgerLatch {
         specs: Vec<MilestoneSpec>,
         arbiter: Option<Address>,
     ) -> Result<u64, Error> {
-        Self::create(env, funder, worker, token, specs, arbiter)
+        Self::create(env, funder, worker, token, specs, arbiter, None)
+    }
+
+    /// Commit to terms without uploading the text or changing the original entry points.
+    pub fn create_with_terms(
+        env: Env,
+        funder: Address,
+        worker: Address,
+        token: Address,
+        specs: Vec<MilestoneSpec>,
+        arbiter: Option<Address>,
+        terms_hash: BytesN<32>,
+    ) -> Result<u64, Error> {
+        Self::create(env, funder, worker, token, specs, arbiter, Some(terms_hash))
     }
 
     fn create(
@@ -301,6 +326,7 @@ impl LedgerLatch {
         token: Address,
         specs: Vec<MilestoneSpec>,
         arbiter: Option<Address>,
+        terms_hash: Option<BytesN<32>>,
     ) -> Result<u64, Error> {
         funder.require_auth();
         if funder == worker {
@@ -336,6 +362,7 @@ impl LedgerLatch {
                 proof_commitment: spec.proof_commitment.clone(),
                 deadline: spec.deadline,
                 status: MilestoneStatus::Open,
+                resolve_by: None,
             });
         }
 
@@ -361,6 +388,7 @@ impl LedgerLatch {
             arbiter: arbiter.clone(),
             checkpoint_count: 0,
             created_at: now,
+            terms_hash,
         };
         Self::save_latch(&env, id, &latch);
         env.storage().instance().set(&DataKey::LatchCount, &(id + 1));
@@ -540,7 +568,7 @@ impl LedgerLatch {
     /// Return every expired, unproven milestone to the funder; returns the
     /// amount refunded. Permissionless: the outcome is fully determined by
     /// on-chain state. Proven milestones are never refunded here, and a
-    /// disputed milestone stays frozen for the arbiter.
+    /// disputed milestone settles only by ruling or the timeout split.
     pub fn refund(env: Env, latch_id: u64) -> Result<i128, Error> {
         let mut latch = Self::load_latch(&env, latch_id)?;
         let now = env.ledger().timestamp();
@@ -600,8 +628,8 @@ impl LedgerLatch {
 
     /// Either party disputes an open milestone (only if an arbiter was named
     /// at creation, and only up to the milestone's deadline). The milestone
-    /// freezes — no proof, release, or refund — until the arbiter resolves
-    /// it. The evidence hash is chained into the receipt log. Returns the
+    /// freezes — no proof, release, or refund — until a ruling or timeout
+    /// settlement. The evidence hash is chained into the receipt log. Returns the
     /// new chain head.
     pub fn raise_dispute(
         env: Env,
@@ -632,6 +660,9 @@ impl LedgerLatch {
             // must not freeze money that is already due back.
             return Err(Error::DeadlinePassed);
         }
+        milestone.resolve_by = Some(
+            env.ledger().timestamp().checked_add(REFEREE_WINDOW).ok_or(Error::Overflow)?
+        );
         milestone.status = MilestoneStatus::Disputed;
         latch.milestones.set(milestone_index, milestone);
         Self::save_latch(&env, latch_id, &latch);
@@ -667,25 +698,55 @@ impl LedgerLatch {
         worker_bps: u32,
         ruling_hash: BytesN<32>,
     ) -> Result<(i128, i128), Error> {
-        let mut latch = Self::load_latch(&env, latch_id)?;
-        let named = latch.arbiter.clone().ok_or(Error::NoArbiter)?;
-        if arbiter != named {
+        let latch = Self::load_latch(&env, latch_id)?;
+        let named = latch.arbiter.as_ref().ok_or(Error::NoArbiter)?;
+        if &arbiter != named {
             return Err(Error::NotArbiter);
         }
         arbiter.require_auth();
         if worker_bps > 10_000 {
             return Err(Error::InvalidBps);
         }
+        Self::settle(env, latch_id, latch, milestone_index, Some((worker_bps, ruling_hash)))
+    }
+
+    /// Anyone may execute the fixed split at or after the seven-day cutoff.
+    /// Neither the destination nor the share is supplied by the caller.
+    pub fn timeout_dispute(
+        env: Env,
+        latch_id: u64,
+        milestone_index: u32,
+    ) -> Result<(i128, i128), Error> {
+        let latch = Self::load_latch(&env, latch_id)?;
+        Self::settle(env, latch_id, latch, milestone_index, None)
+    }
+
+    fn settle(
+        env: Env,
+        latch_id: u64,
+        mut latch: Latch,
+        milestone_index: u32,
+        ruling: Option<(u32, BytesN<32>)>,
+    ) -> Result<(i128, i128), Error> {
         let mut milestone = Self::milestone(&latch, milestone_index)?;
-        match milestone.status {
-            MilestoneStatus::Disputed => {}
-            MilestoneStatus::Open | MilestoneStatus::Proven => {
-                return Err(Error::NotDisputed)
-            }
-            MilestoneStatus::Released
-            | MilestoneStatus::Refunded
-            | MilestoneStatus::Resolved => return Err(Error::AlreadyFinal),
+        if milestone.status.is_final() {
+            return Err(Error::AlreadyFinal);
         }
+        if milestone.status != MilestoneStatus::Disputed {
+            return Err(Error::NotDisputed);
+        }
+        let cutoff = milestone.resolve_by.ok_or(Error::NotDisputed)?;
+        let timed_out = env.ledger().timestamp() >= cutoff;
+        let (worker_bps, ruling_hash, kind) = match (timed_out, ruling) {
+            (false, Some((bps, hash))) => (bps, hash, ReceiptKind::Resolution),
+            (true, None) => (
+                DEFAULT_WORKER_BPS,
+                env.crypto().sha256(&Bytes::from_slice(&env, b"LedgerLatch/timeout/v1")).into(),
+                ReceiptKind::Timeout,
+            ),
+            (true, Some(_)) => return Err(Error::RefereeWindowClosed),
+            (false, None) => return Err(Error::RefereeWindowOpen),
+        };
         // floor(amount * bps / 10000) without overflowing on large amounts:
         // split amount into whole 10000s and a remainder first.
         let amount = milestone.amount;
@@ -713,7 +774,7 @@ impl LedgerLatch {
         let head = Self::append_receipt(
             &env,
             latch_id,
-            ReceiptKind::Resolution,
+            kind,
             Some(milestone_index),
             Some(worker_bps),
             ruling_hash,
@@ -724,6 +785,7 @@ impl LedgerLatch {
             worker_bps,
             worker_amount,
             funder_amount,
+            timed_out,
             receipt_hash: head,
         }
         .publish(&env);
@@ -860,6 +922,7 @@ impl LedgerLatch {
             ReceiptKind::Proof => 1u8,
             ReceiptKind::Dispute => 2u8,
             ReceiptKind::Resolution => 3u8,
+            ReceiptKind::Timeout => 4u8,
         });
         preimage.append(&Bytes::from_slice(
             env,

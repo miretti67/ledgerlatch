@@ -284,6 +284,12 @@
                             },
                             {
                               "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
+                            },
+                            {
+                              "key": {
                                 "symbol": "status"
                               },
                               "val": {
@@ -298,6 +304,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {
