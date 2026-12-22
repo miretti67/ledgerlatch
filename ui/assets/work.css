@@ -14,7 +14,7 @@
 }
 h1 {
   font-size: clamp(44px, 6.55vw, 101px);
-  letter-spacing: -0.075em;
+  letter-spacing: -0.058em;
 }
 .workhead .eyebrow {
   color: #ccc;
@@ -51,7 +51,7 @@ h1 {
 .card,
 .summary {
   background: var(--paper);
-  color: #080808;
+  color: var(--ink);
   border-radius: var(--r);
   padding: clamp(27px, 3.4vw, 55px);
 }
@@ -78,7 +78,7 @@ small,
 .mut,
 .meta,
 .muted {
-  color: #636363;
+  color: #595c56;
   font-size: 14px;
   font-weight: 415;
 }
@@ -87,8 +87,8 @@ select,
 textarea {
   width: 100%;
   min-width: 0;
-  background: white;
-  border: 1px solid #bdbdbd;
+  background: #fffefa;
+  border: 1px solid #cbcfc6;
   border-radius: 10px;
   padding: 13px 14px;
   resize: vertical;
@@ -96,8 +96,8 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: black;
-  outline: 2px solid #aaa;
+  border-color: #285783;
+  outline: 2px solid #285783;
   outline-offset: 1px;
 }
 .two,
@@ -164,7 +164,7 @@ aside button {
   clip-path: polygon(0 0, 73% 0, 73% 24%, 100% 24%, 100% 100%, 0 100%);
 }
 .summary p {
-  color: #080808;
+  color: var(--ink);
   font-size: clamp(25px, 2.25vw, 36px);
   letter-spacing: -0.052em;
   margin: 30px 0;
@@ -190,7 +190,7 @@ aside button {
 .banner:not(#status),
 pre {
   padding: 18px;
-  border: 1px solid #989898;
+  border: 1px solid #d4d5cd;
   border-radius: 13px;
   margin-top: 20px;
   overflow-wrap: anywhere;
@@ -256,7 +256,7 @@ caption {
   align-items: center;
 }
 .ticket {
-  background: #0a0a0a;
+  background: var(--ink);
   color: white;
   border-radius: 16px;
   padding: 35px;
@@ -280,7 +280,7 @@ caption {
   color: #bbb;
 }
 .ticket .rail i:last-child {
-  background: black;
+  background: var(--ink);
 }
 .ticket .mono {
   font-size: 24px;
@@ -390,7 +390,7 @@ code {
 }
 .card button {
   padding: 14px;
-  background: black;
+  background: var(--ink);
   color: white;
   border-radius: 10px;
 }
@@ -585,7 +585,7 @@ td a {
   margin: 3.7vw 0;
 }
 .workhead h1 {
-  font-size: clamp(39px, 5.35vw, 78px);
+  font-size: clamp(39px, 4.8vw, 72px);
 }
 @media (max-width: 600px) {
   .desk .tabs button {
@@ -606,4 +606,39 @@ td a {
   .paper .equiv {
     font-size: 17px;
   }
+}
+.paper .banner.bad {
+  background: #f7e6df;
+  color: #802e1b;
+}
+.paper .banner.warn {
+  background: #f4ead6;
+  color: #664619;
+}
+.paper .banner.ok {
+  border-color: transparent;
+}
+.paper .banner {
+  line-height: 1.6;
+}
+.paper .eyebrow {
+  color: #55594f;
+}
+.paper .ticket .eyebrow,
+.paper #proof-link .eyebrow {
+  color: var(--muted);
+}
+.paper .two > *,
+.fields > * {
+  min-width: 0;
+}
+.paper,
+.workspace,
+.desk,
+aside {
+  min-width: 0;
+}
+.paper pre,
+code {
+  overflow-wrap: anywhere;
 }
