@@ -3,19 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Escrow desk · LedgerLatch</title>
+    <title>Payments · LedgerLatch</title>
     <meta
       name="description"
-      content="Milestone escrow for agent jobs on Stellar testnet. Reveal the agreed file hash, share a proof link and verify the release."
+      content="Agree on the work. Secure the money. Release payment when delivery is proven. Try a test payment or verify a public receipt."
     />
-    <meta property="og:image" content="https://miretti67.github.io/ledgerlatch/docs/og-card.png" />
-    <meta property="og:title" content="LedgerLatch · Milestone escrow for agent jobs" />
+    <meta property="og:image" content="https://miretti67.github.io/ledgerlatch/docs/og-card.png?v=c6-release" />
+    <meta property="og:title" content="LedgerLatch · A better way to pay for work" />
     <meta
       property="og:description"
       content="One payer, one worker and a proof link anyone can check on Stellar testnet."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" href="../ui/assets/icon.svg?v=c6" />
+    <link rel="icon" href="../ui/assets/icon.svg?v=c6-release" />
     <link rel="stylesheet" href="../ui/assets/site.css" />
     <link rel="stylesheet" href="../ui/assets/work.css" />
     <script src="../ui/assets/stellar-sdk-17.5.0.min.js" defer></script>
@@ -29,13 +29,13 @@
     <div class="wrap">
       <header class="bar">
         <a href="../" class="brand">
-          <img src="../ui/assets/wordmark.svg" alt="LedgerLatch" />
+          <img src="../ui/assets/wordmark.svg?v=c6-release" alt="LedgerLatch" />
         </a>
         <nav id="nav" aria-label="Main">
           <a href="../">Home</a>
           <a href="../#demo">How it works</a>
-          <a href="../app/" aria-current="page">Lock funds</a>
-          <a href="../ui/">Check proof</a>
+          <a href="../app/" aria-current="page">Payments</a>
+          <a href="../ui/">Verify a payment</a>
         </nav>
         <button
           class="menu"
@@ -48,7 +48,7 @@
             <path d="M2 9h20M2 15h20" />
           </svg>
         </button>
-        <button type="button" class="launch" id="connect">
+        <button type="button" class="launch" id="connect" hidden>
           Connect Freighter
           <svg
             class="arr"
@@ -61,84 +61,276 @@
             <path d="M4 20 20 4M4 4h16v16" />
           </svg>
         </button>
+        <a id="restart" class="launch" href="#start">Choose a task</a>
       </header>
       <main>
-        <div class="workhead">
-          <h1>One job. One payment.</h1>
-          <div class="eyebrow">
-            <span class="plus"></span>
-            Stellar testnet　/　XLM
-          </div>
-        </div>
-        <div class="desk">
-          <div class="workspace">
-            <div class="tabs" aria-label="Escrow tools">
-              <button data-tab="create" aria-pressed="true">Lock funds</button>
-              <button data-tab="manage" aria-pressed="false">Manage</button>
-              <button data-tab="activity" aria-pressed="false">Activity</button>
+        <section id="start" class="intent">
+          <div>
+            <span class="pill"><i></i> Stellar testnet · No real funds</span>
+            <h1 tabindex="-1">
+              What are you<br />
+              here to do?
+            </h1>
+            <div class="paths">
+              <a href="#create" class="light"
+                ><span class="path-arrow" aria-hidden="true">↗</span
+                ><span
+                  >Pay someone for work<small>Set the amount, deadline and proof.</small></span
+                ></a
+              >
+              <a href="#receive"
+                ><span class="path-arrow" aria-hidden="true">↙</span
+                ><span
+                  >Receive payment for work<small>Submit proof for an existing job.</small></span
+                ></a
+              >
+              <a href="#explore"
+                ><span class="path-arrow" aria-hidden="true">→</span
+                ><span
+                  >I’m exploring<small>See a real test payment without a wallet.</small></span
+                ></a
+              >
             </div>
-            <section id="create" class="paper">
-              <div class="eyebrow">01　 /　 Payment secured on Stellar</div>
-              <h2>How much will you lock?</h2>
-              <div id="amount-field"></div>
-              <div class="equiv">
-                <output id="estimate" aria-live="polite"></output>
-                <select id="local" aria-label="Local currency"></select>
+            <p class="existing">
+              <span>Already have a job?</span> <a href="#manage">Manage payment</a>
+              <a href="#activity">View activity</a>
+            </p>
+          </div>
+          <div class="gesture" aria-hidden="true">
+            <img src="../ui/assets/gesture.png" alt="" />
+          </div>
+        </section>
+        <section hidden id="explore" class="paper light">
+          <div class="eyebrow">Recorded job #3 · Stellar testnet</div>
+          <h1 tabindex="-1">One file. One payment.</h1>
+          <p>
+            Two test accounts played the payer and worker in a scripted exchange. Here’s how they
+            settled a CSV export.
+          </p>
+          <ol>
+            <li>
+              The payer secured <strong>20 XLM</strong> for one version of the CSV.<span
+                class="estimate-note"
+                data-xlm="20"
+              ></span
+              ><small>CoinGecko · <span data-rate></span>. Test XLM has no cash value.</small>
+            </li>
+            <li>
+              The worker revealed its fingerprint on Stellar. The contract checked the match. The
+              script compared the file locally.
+            </li>
+            <li>
+              The worker triggered release. Anyone can verify the receipt and the payment
+              transaction.
+            </li>
+          </ol>
+          <a class="cta" href="../ui/?receipt=5">See the proof ↗</a>
+          <a href="#start" class="inline">Back to choices</a>
+        </section>
+        <div id="workspace" hidden>
+          <div class="workhead">
+            <h1 id="task" tabindex="-1">Let’s set up the agreement.</h1>
+            <a href="#start" class="inline">Change task</a>
+          </div>
+          <div class="desk">
+            <div class="workspace">
+              <div class="tabs" aria-label="Payment tools">
+                <button data-tab="create" aria-pressed="true">Payments</button>
+                <button data-tab="manage" aria-pressed="false">Manage</button>
+                <button data-tab="activity" aria-pressed="false">Activity</button>
               </div>
-              <div class="rate">
-                <a href="https://www.coingecko.com/en/coins/stellar">CoinGecko</a>
-                ·
-                <span id="quote-time"></span>
-                <br />
-                Market estimate only. Test XLM has no cash value.
-              </div>
-              <div class="eyebrow stage">02　 /　 Worker</div>
-              <label for="c-worker">Who gets paid?</label>
-              <input
-                id="c-worker"
-                placeholder="Worker’s Stellar address (G…)"
-                autocomplete="off"
-                spellcheck="false"
-              />
-              <div class="eyebrow stage">03　 /　 Proof releases payment</div>
-              <p>
-                Agree on one file and a deadline. Once the proof matches, anyone can pay the worker. No
-                approve button.
-              </p>
-              <div id="milestones"></div>
-              <details id="advanced">
-                <summary>Optional terms, referee or more milestones</summary>
-                <label for="terms">Job terms</label>
-                <textarea id="terms" rows="2" placeholder="Exact agreed wording"></textarea>
-                <small>
-                  Only a fingerprint of these terms goes on-chain. It records the wording without
-                  enforcing it.
-                </small>
-                <label for="c-arbiter">Referee’s Stellar address</label>
+              <section id="create" class="paper">
+                <div class="eyebrow">01　 /　 Amount · Testnet only</div>
+                <h2>How much will you pay?</h2>
+                <div id="amount-field"></div>
+                <small id="estimate-label" hidden>Estimated total for all milestones</small>
+                <div class="equiv">
+                  <output id="estimate" aria-live="polite"></output>
+                  <select
+                    id="local"
+                    title="Add a reference currency alongside USD and NGN"
+                    aria-label="Additional reference currency"
+                  ></select>
+                </div>
+                <div class="rate">
+                  <a href="https://www.coingecko.com/en/coins/stellar">CoinGecko</a>
+                  ·
+                  <span id="quote-time"></span>
+                  <br />
+                  Only XLM is used for payment. Estimates only. Test XLM has no cash value.
+                </div>
+                <div class="eyebrow stage">02　 /　 Worker</div>
+                <label for="c-worker">Who gets paid?</label>
                 <input
-                  id="c-arbiter"
-                  placeholder="Leave blank for no disputes"
+                  id="c-worker"
+                  placeholder="Worker’s Stellar address (G…)"
                   autocomplete="off"
                   spellcheck="false"
                 />
-                <small>
-                  If a referee doesn’t rule within seven days of a dispute, anyone can trigger a 50/50
-                  split.
-                </small>
-                <br />
-                <button id="add-ms" class="inline">+ Add milestone</button>
-              </details>
-              <p class="notice">
-                Proof closes disputes immediately. Ask for the file separately. Check the fee in
-                Freighter before signing.
-              </p>
-              <div class="checkout">
-                <div>
-                  <div class="eyebrow">Total to lock</div>
-                  <strong id="c-total"></strong>
+                <div class="eyebrow stage">03　 /　 Delivery and deadline</div>
+                <p>
+                  Choose one agreed file or text. The worker must send it separately and reveal its
+                  matching fingerprint by the deadline.
+                </p>
+                <label for="delivery">What is being delivered?</label>
+                <input
+                  id="delivery"
+                  placeholder="For example, a final CSV export"
+                  maxlength="180"
+                  aria-describedby="delivery-note"
+                />
+                <small id="delivery-note"
+                  >Optional label for this review only. To record agreed wording, add job terms
+                  below.</small
+                >
+                <div id="milestones"></div>
+                <details id="advanced">
+                  <summary>Optional terms, referee or more milestones</summary>
+                  <label for="terms">Job terms</label>
+                  <textarea id="terms" rows="2" placeholder="Exact agreed wording"></textarea>
+                  <small>
+                    Only a fingerprint of these terms goes on-chain. It records the wording without
+                    enforcing it.
+                  </small>
+                  <label for="c-arbiter">Referee’s Stellar address</label>
+                  <input
+                    id="c-arbiter"
+                    placeholder="Leave blank for no disputes"
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                  <small>
+                    If a referee doesn’t rule within seven days of a dispute, anyone can trigger a
+                    50/50 split.
+                  </small>
+                  <br />
+                  <button id="add-ms" class="inline">+ Add milestone</button>
+                </details>
+                <p class="notice">
+                  Proof closes disputes immediately. Ask for the file separately. Check the fee in
+                  Freighter before signing.
+                </p>
+                <div class="checkout">
+                  <div>
+                    <div class="eyebrow">Total to lock</div>
+                    <strong id="c-total"></strong>
+                  </div>
+                  <button id="review" class="cta">Review agreement →</button>
                 </div>
-                <button id="c-submit" class="cta">
-                  Preview payment
+                <div role="alert" id="form-error"></div>
+              </section>
+              <section id="agreement" class="paper" hidden>
+                <div class="review-top">
+                  <span class="pill">Stellar testnet · Review</span
+                  ><a href="#create" class="inline">Edit details</a>
+                </div>
+                <h2>Here’s what both sides are agreeing to.</h2>
+                <div id="summary-body"></div>
+                <p class="notice">
+                  Only test XLM moves. Check the network fee in Freighter before signing. It can
+                  exceed the payment.
+                </p>
+                <div class="checkout">
+                  <button class="cta" id="review-connect">Connect Freighter</button>
+                  <button class="inline" id="c-submit">Preview unsigned transaction</button>
+                </div>
+                <div id="c-out" role="status"></div>
+              </section>
+              <section id="manage" class="paper" hidden>
+                <div class="eyebrow">
+                  <span class="plus" aria-hidden="true"></span>
+                  Existing job · Testnet only
+                </div>
+                <h2>What would you like to do?</h2>
+                <label for="operation">Action</label>
+                <select id="operation">
+                  <option value="proof">Submit proof</option>
+                  <option value="checkpoint">Record checkpoint</option>
+                  <option value="release">Release payment for matching proof</option>
+                  <option value="refund">Return expired payments</option>
+                  <option value="dispute">Raise dispute</option>
+                  <option value="resolve">Referee decision</option>
+                  <option value="timeout">Trigger 50/50 fallback</option>
+                </select>
+                <p id="role"></p>
+                <div class="two">
+                  <div>
+                    <label for="a-latch">Job ID</label>
+                    <input id="a-latch" type="number" min="0" placeholder="Enter your job ID" />
+                  </div>
+                  <div id="ms-wrap">
+                    <label for="a-ms">Milestone number (starts at 0)</label>
+                    <input id="a-ms" type="number" min="0" max="9" value="0" />
+                  </div>
+                </div>
+                <div id="text-wrap">
+                  <label for="a-text" id="text-label">Deliverable text</label>
+                  <div id="proof-file">
+                    <label>
+                      Choose a file instead of text
+                      <input type="file" id="a-file" />
+                    </label>
+                    <small>
+                      Revealing the hash enables payout immediately. Send the file separately. Clear
+                      the file to use text.
+                    </small>
+                  </div>
+                  <textarea
+                    id="a-text"
+                    rows="3"
+                    placeholder="Enter the exact agreed text"
+                  ></textarea>
+                  <small>
+                    Only the digest leaves your browser. Never use an unrevealed proof as a
+                    checkpoint or evidence.
+                  </small>
+                </div>
+                <div id="share" hidden>
+                  <label for="a-bps">
+                    Worker share in basis points
+                    <span>7,000 = 70%</span>
+                  </label>
+                  <input id="a-bps" type="number" min="0" max="10000" value="7000" />
+                </div>
+                <button id="a-submit" class="cta">
+                  Preview transaction
+                  <svg
+                    class="arr"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 20 20 4M4 4h16v16" />
+                  </svg>
+                </button>
+                <div role="status" id="a-out"></div>
+              </section>
+              <section id="activity" class="paper" hidden>
+                <div class="eyebrow">
+                  <span class="plus" aria-hidden="true"></span>
+                  Read-only
+                </div>
+                <h2>Testnet activity</h2>
+                <p>See who was paid, check the receipts and share a proof link.</p>
+                <button class="cta" id="refresh">Check payments again</button>
+                <div id="explorer" aria-live="polite"></div>
+              </section>
+            </div>
+            <aside>
+              <img src="../ui/assets/pages.png" alt="" class="sheets" />
+              <div id="wallet-tools">
+                <div class="eyebrow">
+                  <span class="plus" aria-hidden="true"></span>
+                  Wallet
+                </div>
+                <h3 id="wallet-state">Disconnected</h3>
+                <div id="status" role="status">
+                  Use the preview to review an unsigned transaction without a wallet.
+                </div>
+                <button class="inline" id="wallet-action">
+                  Connect Freighter
                   <svg
                     class="arr"
                     viewBox="0 0 24 24"
@@ -151,62 +343,38 @@
                   </svg>
                 </button>
               </div>
-              <div id="c-out" role="status"></div>
-            </section>
-            <section id="manage" class="paper" hidden>
+              <div id="setup-help">
+                <h3>Before you pay</h3>
+                <p>
+                  Confirm the worker’s address and agree on the exact file. A proof match makes
+                  payment available immediately, even if you haven’t received the file.
+                </p>
+                <a href="../ui/#file-check" class="inline">Prepare a file commitment ↗</a>
+              </div>
+              <div class="summary">
+                <div class="eyebrow">+　 Testnet only</div>
+                <p>No real funds</p>
+                <div class="rail">
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                  <i></i>
+                </div>
+                <a
+                  href="https://stellar.expert/explorer/testnet/contract/CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC"
+                  class="mono"
+                >
+                  CDLFVIZ2…FBBC ↗
+                </a>
+              </div>
               <div class="eyebrow">
                 <span class="plus" aria-hidden="true"></span>
-                Existing latch
+                Receipt chain
               </div>
-              <h2>Manage payment</h2>
-              <label for="operation">Action</label>
-              <select id="operation">
-                <option value="proof">Submit proof</option>
-                <option value="checkpoint">Record checkpoint</option>
-                <option value="release">Release proven milestones</option>
-                <option value="refund">Refund expired milestones</option>
-                <option value="dispute">Raise dispute</option>
-                <option value="resolve">Referee decision</option>
-                <option value="timeout">Trigger 50/50 fallback</option>
-              </select>
-              <p id="role"></p>
-              <div class="two">
-                <div>
-                  <label for="a-latch">Job ID</label>
-                  <input id="a-latch" type="number" min="0" value="0" />
-                </div>
-                <div id="ms-wrap">
-                  <label for="a-ms">Milestone number (starts at 0)</label>
-                  <input id="a-ms" type="number" min="0" max="9" value="0" />
-                </div>
-              </div>
-              <div id="text-wrap">
-                <label for="a-text" id="text-label">Deliverable text</label>
-                <div id="proof-file">
-                  <label>
-                    Choose a file instead of text
-                    <input type="file" id="a-file" />
-                  </label>
-                  <small>
-                    Revealing the hash enables payout immediately. Send the file separately. Clear the
-                    file to use text.
-                  </small>
-                </div>
-                <textarea id="a-text" rows="3" placeholder="Enter the exact agreed text"></textarea>
-                <small>
-                  Only the digest leaves your browser. Never use an unrevealed proof as a checkpoint or
-                  evidence.
-                </small>
-              </div>
-              <div id="share" hidden>
-                <label for="a-bps">
-                  Worker share in basis points
-                  <span>7,000 = 70%</span>
-                </label>
-                <input id="a-bps" type="number" min="0" max="10000" value="7000" />
-              </div>
-              <button id="a-submit" class="cta">
-                Preview transaction
+              <p>Check every link independently. The verifier never asks for a signature.</p>
+              <a class="inline" href="../ui/">
+                Open verifier
                 <svg
                   class="arr"
                   viewBox="0 0 24 24"
@@ -217,90 +385,22 @@
                 >
                   <path d="M4 20 20 4M4 4h16v16" />
                 </svg>
-              </button>
-              <div role="status" id="a-out"></div>
-            </section>
-            <section id="activity" class="paper" hidden>
-              <div class="eyebrow">
-                <span class="plus" aria-hidden="true"></span>
-                Read-only
-              </div>
-              <h2>Testnet activity</h2>
-              <p>Check escrow status, verify the chain and open a proof link to share with the payer.</p>
-              <button class="cta" id="refresh">Fetch state &amp; verify chain</button>
-              <div id="explorer" aria-live="polite"></div>
-            </section>
-          </div>
-          <aside>
-            <img src="../ui/assets/pages.png" alt="" class="sheets" />
-            <div class="eyebrow">
-              <span class="plus" aria-hidden="true"></span>
-              Wallet
-            </div>
-            <h3 id="wallet-state">Disconnected</h3>
-            <div id="status" role="status">
-              Use the preview to review an unsigned transaction without a wallet.
-            </div>
-            <button class="inline" id="wallet-action">
-              Connect Freighter
-              <svg
-                class="arr"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                aria-hidden="true"
-              >
-                <path d="M4 20 20 4M4 4h16v16" />
-              </svg>
-            </button>
-            <div class="summary">
-              <div class="eyebrow">+　 Testnet only</div>
-              <p>No real funds</p>
-              <div class="rail">
-                <i></i>
-                <i></i>
-                <i></i>
-                <i></i>
-                <i></i>
-              </div>
-              <a
-                href="https://stellar.expert/explorer/testnet/contract/CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC"
-                class="mono"
-              >
-                CDLFVIZ2…FBBC ↗
               </a>
-            </div>
-            <div class="eyebrow">
-              <span class="plus" aria-hidden="true"></span>
-              Receipt chain
-            </div>
-            <p>Check every link independently. The verifier never asks for a signature.</p>
-            <a class="inline" href="../ui/">
-              Open verifier
-              <svg
-                class="arr"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                aria-hidden="true"
-              >
-                <path d="M4 20 20 4M4 4h16v16" />
-              </svg>
-            </a>
-          </aside>
+            </aside>
+          </div>
         </div>
       </main>
       <footer>
         <a href="../" class="brand">
-          <img src="../ui/assets/wordmark.svg" alt="LedgerLatch" />
+          <img src="../ui/assets/wordmark.svg?v=c6-release" alt="LedgerLatch" />
         </a>
         <div class="footlinks">
           <a href="../app/">Escrow app</a>
-          <a href="../ui/">Check proof</a>
+          <a href="../ui/">Verify a payment</a>
           <a href="https://github.com/miretti67/ledgerlatch">GitHub ↗</a>
-          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md">Judge guide ↗</a>
+          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md"
+            >Judge guide ↗</a
+          >
           <a href="https://dorahacks.io/build/55919">DoraHacks ↗</a>
         </div>
         <div class="bottom">

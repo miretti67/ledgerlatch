@@ -14,3 +14,31 @@ document.addEventListener("keydown", (event) => {
     toggle.focus();
   }
 });
+
+// Map only contract states. A passed deadline alone never means a refund was paid.
+function paymentStatus(state, deadline) {
+  if (state === "Open" && deadline != null && Math.floor(Date.now() / 1000) > Number(deadline))
+    return "Delivery deadline passed · device time";
+  return (
+    {
+      Open: "Payment secured",
+      Proven: "Proof matches agreement",
+      Released: "Payment released",
+      Refunded: "Payment returned",
+      Disputed: "Dispute open",
+      Resolved: "Dispute settled",
+      Milestones: "Multiple milestones",
+    }[state] || String(state)
+  );
+}
+function receiptEvent(kind) {
+  return (
+    {
+      Proof: "Delivery proof received",
+      Checkpoint: "Progress recorded",
+      Dispute: "Dispute opened",
+      Resolution: "Referee decision",
+      Timeout: "Default split applied",
+    }[kind] || String(kind)
+  );
+}

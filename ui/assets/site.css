@@ -8,24 +8,28 @@
   box-sizing: border-box;
 }
 :root {
-  --paper: #fafafa;
-  --ink: #050505;
+  --paper: #f6f5ef;
+  --ink: #212320;
   --gray: #aaa;
-  --rule: #333;
+  --rule: #464844;
+  --surface: #2c2e2b;
+  --muted: #c4c6be;
+  --success: #235e43;
+  --tint: #deeade;
   --r: clamp(15px, 1.7vw, 25px);
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   scroll-behavior: smooth;
 }
 body {
   margin: 0;
-  background: #000;
+  background: var(--ink);
   color: var(--paper);
   font:
-    425 16px/1.45 Inter,
+    430 16px/1.56 Inter,
     Arial,
     "DejaVu Sans",
     sans-serif;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.016em;
   -webkit-font-smoothing: antialiased;
 }
 a,
@@ -51,7 +55,7 @@ button {
   padding: 0;
 }
 :focus-visible {
-  outline: 3px solid #679eff;
+  outline: 3px solid #5494d7;
   outline-offset: 4px;
 }
 p,
@@ -178,12 +182,13 @@ pre {
   overflow-wrap: anywhere;
 }
 .eyebrow {
-  font-size: 12px;
-  text-transform: uppercase;
+  font-size: 14px;
+  font-family: inherit;
+  font-weight: 520;
   display: flex;
   align-items: center;
   gap: 10px;
-  letter-spacing: 0.052em;
+  letter-spacing: 0;
   line-height: 1.35;
 }
 .plus {
@@ -219,7 +224,7 @@ pre {
 }
 .cta.white {
   background: var(--paper);
-  color: #050505;
+  color: #212320;
 }
 .cta.white:hover {
   background: #ddd;
@@ -249,7 +254,7 @@ footer {
 }
 .bottom {
   width: 100%;
-  font-size: 12px;
+  font-size: 14px;
   color: #aaa;
   display: flex;
   justify-content: space-between;
@@ -277,7 +282,7 @@ footer {
     position: absolute;
     inset: calc(100% + 10px) 0 auto;
     transform: none;
-    background: #121212;
+    background: var(--surface);
     z-index: 10;
     padding: 16px;
     border: 1px solid #666;
@@ -332,7 +337,7 @@ footer {
     width: 7.35em;
   }
   .eyebrow {
-    font-size: 11px;
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -357,7 +362,8 @@ footer {
 }
 .bar {
   padding-left: 22px;
-  border-color: #484848;
+  border-color: #50524e;
+  background: #262825;
   margin: 28px auto 36px;
 }
 .pill {
@@ -392,7 +398,7 @@ footer {
   border: 0;
   padding: 0;
   line-height: 1.1;
-  color: #050505;
+  color: #212320;
   width: 3.05em;
   background: none;
   min-width: 0;
@@ -418,7 +424,7 @@ footer {
   letter-spacing: 0;
 }
 .rate {
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.45;
   letter-spacing: 0;
   color: #565656;
@@ -433,7 +439,7 @@ footer {
     padding-left: 14px;
   }
   .pill {
-    font-size: 12px;
+    font-size: 14px;
     padding: 7px 12px;
   }
   .amount-box input {
@@ -443,9 +449,60 @@ footer {
     font-size: 18px;
   }
   .rate {
-    font-size: 11px;
+    font-size: 13px;
   }
   .bar .brand img {
     width: 6.9em;
+  }
+}
+
+/* Shared receipt language */
+.launch {
+  border-color: #65685f;
+}
+:focus-visible {
+  outline: 3px solid #90baef;
+  outline-offset: 4px;
+}
+.paper :focus-visible,
+.card :focus-visible,
+.light :focus-visible {
+  outline-color: #285783;
+}
+.estimate-note {
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.012em;
+  display: block;
+  color: #575b52;
+  overflow-wrap: anywhere;
+}
+.equiv output {
+  overflow-wrap: anywhere;
+}
+.rate {
+  font-size: 13px;
+}
+.eyebrow {
+  font-size: 14px;
+}
+.ok,
+.settled {
+  background: var(--tint);
+  color: var(--success);
+}
+@media (max-width: 380px) {
+  .bar {
+    padding-left: 10px;
+  }
+  .bar .brand img {
+    width: 6.3em;
+  }
+  .bar .launch {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .launch svg {
+    display: none;
   }
 }
