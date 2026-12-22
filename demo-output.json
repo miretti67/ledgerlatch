@@ -1,0 +1,47 @@
+{
+  "network": "stellar-testnet",
+  "contract_id": "CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2",
+  "funder": "GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ",
+  "worker": "GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676",
+  "xlm_sac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+  "transactions": {
+    "upload_wasm": {
+      "tx_hash": "ed45c2262f0980b06383cc46ac9b5f514063d0375a0c6dce65cf12e99839d56a",
+      "result": "14f5e83aaa1b5979c5174dc3fa76e2b32ea9d5a512ef898e05de0f077bb8652d"
+    },
+    "deploy": {
+      "tx_hash": "e03620f7bbdf32683c5713c4e48b06edb7317ba94eca58017c98f54aec671098",
+      "result": "CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2"
+    },
+    "create_a": {
+      "tx_hash": "58485b4ba77b2abac908f6b6d3489fd898c948294c56eb1b5bbad06882a3f7f6",
+      "result": "0"
+    },
+    "create_b": {
+      "tx_hash": "0d70a874eb411b570cfbca14b9271b8bdc21c8f72839cbfb8fe7968900f5be9a",
+      "result": "1"
+    },
+    "checkpoint_a": {
+      "tx_hash": "a5507d72103bb0e579b0ff66cd2bf04b995e2ba6edbdea3437429b306ff593ee",
+      "result": "c21dc31cf203f88a49450c1c8a0c6a27d802eff780a85c076fd52fe4093e4bc8"
+    },
+    "proof_a": {
+      "tx_hash": "8d52a79963910d6637bd823d3201b42563fd74d66d77c751124d2b7eca9bda3a",
+      "result": "47ea6448a62ae32a29b84abdad490c88bdeefc9c2eba60cfbf5189fea6aafdbd"
+    },
+    "release_a": {
+      "tx_hash": "33e58ec87625843d0669fe37319acf7660ed0b1fc8b67b012e0b2a2029b5c545",
+      "result": "None"
+    },
+    "refund_b": {
+      "tx_hash": "3cf574d7f56fff0176b494a66d073fe5e396912b85393d55a8db61bff95a3c9e",
+      "result": "None"
+    }
+  },
+  "final_state": {
+    "latch_a": "{'amount': 100000000, 'created_at': 1797915877, 'deadline': 1797919472, 'funder': <Address [type=ACCOUNT, address=GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ]>, 'proof_commitment': b'\\xf2\\x9c}\\x88\\xb5\\xeb\\xd93$z\\x87%L\\xe5g=\\x0f\\xe7\\x12\\x08\\x82\\xa1\\x8a4\\x9c\\xffl\\xfeyAd=', 'status': ['Released'], 'token': <Address [type=CONTRACT, address=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC]>, 'worker': <Address [type=ACCOUNT, address=GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676]>}",
+    "latch_b": "{'amount': 50000000, 'created_at': 1797915882, 'deadline': 1797915947, 'funder': <Address [type=ACCOUNT, address=GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ]>, 'proof_commitment': b'\\xde*x\\xb0\\xa5\\xc9V\\x83u\\xb5\\xdf\\xe0w\\xb1|\\xf7\\x89\\xbd\\xf4\\x08\\xfc\\xc8\\xf7\\xce\\x05]8PK\\x161\\xf1', 'status': ['Refunded'], 'token': <Address [type=CONTRACT, address=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC]>, 'worker': <Address [type=ACCOUNT, address=GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676]>}",
+    "receipt_count": 2,
+    "head_hash": "47ea6448a62ae32a29b84abdad490c88bdeefc9c2eba60cfbf5189fea6aafdbd"
+  }
+}

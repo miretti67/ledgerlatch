@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LedgerLatch — receipt chain verifier (Stellar testnet)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 960px; padding: 0 1rem; line-height: 1.45; }
+  h1 { font-size: 1.5rem; } code { word-break: break-all; font-size: .85em; }
+  label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
+  input { width: 100%; padding: .45rem; font-family: monospace; box-sizing: border-box; }
+  button { margin-top: 1rem; padding: .55rem 1.2rem; font-size: 1rem; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1rem; font-size: .88rem; }
+  th, td { border: 1px solid #bbb; padding: .35rem .5rem; text-align: left; vertical-align: top; }
+  .ok { background: #e3f6e3; border: 1px solid #4a4; padding: .8rem; margin-top: 1rem; }
+  .bad { background: #fbe3e3; border: 1px solid #a44; padding: .8rem; margin-top: 1rem; }
+  .muted { color: #555; }
+</style>
+</head>
+<body>
+<h1>LedgerLatch — receipt chain verifier</h1>
+<p>Milestone escrow on Stellar (Soroban) testnet. This page reads the
+contract state through Soroban RPC simulation (read-only, no wallet needed)
+and independently re-checks the append-only receipt chain:
+<code>receipt_hash = SHA-256(prev_hash ‖ latch_id_be64 ‖ kind_byte ‖ hash ‖ timestamp_be64)</code>,
+where kind_byte is 0 for a checkpoint and 1 for a proof. It also checks that
+every proof receipt matches its latch's committed deliverable hash.</p>
+
+<label for="contract">Contract ID</label>
+<input id="contract" value="CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2">
+<label for="rpc">Soroban RPC URL</label>
+<input id="rpc" value="https://soroban-testnet.stellar.org">
+<label for="source">Source account for simulation (any funded testnet account)</label>
+<input id="source" value="GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ">
+<button id="verify">Fetch state &amp; verify chain</button>
+<div id="out"></div>
+
+<script type="module">
+import * as StellarSdk from "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm";
+
+const $ = id => document.getElementById(id);
+const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
+const normEnum = v => Array.isArray(v) ? v[0] : (v && typeof v === "object" && "tag" in v ? v.tag : v);
+
+async function sha256Hex(buf) {
+  const digest = await crypto.subtle.digest("SHA-256", buf);
+  return hex(digest);
+}
+
+async function callView(server, contractId, source, method, ...args) {
+  const account = await server.getAccount(source);
+  const contract = new StellarSdk.Contract(contractId);
+  const tx = new StellarSdk.TransactionBuilder(account, {
+    fee: "100",
+    networkPassphrase: StellarSdk.Networks.TESTNET,
+  }).addOperation(contract.call(method, ...args)).setTimeout(30).build();
+  const sim = await server.simulateTransaction(tx);
+  if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(method + ": " + sim.error);
+  return StellarSdk.scValToNative(sim.result.retval);
+}
+
+$("verify").onclick = async () => {
+  const out = $("out");
+  out.innerHTML = "<p class='muted'>Fetching…</p>";
+  try {
+    const server = new StellarSdk.rpc.Server($("rpc").value.trim());
+    const contractId = $("contract").value.trim();
+    const source = $("source").value.trim();
+    const u64 = n => StellarSdk.nativeToScVal(BigInt(n), { type: "u64" });
+
+    const latchCount = Number(await callView(server, contractId, source, "latch_count"));
+    const receiptCount = Number(await callView(server, contractId, source, "receipt_count"));
+    const head = hex(await callView(server, contractId, source, "head_hash"));
+
+    const latches = [];
+    for (let i = 0; i < latchCount; i++)
+      latches.push(await callView(server, contractId, source, "get_latch", u64(i)));
+    const receipts = [];
+    for (let i = 0; i < receiptCount; i++)
+      receipts.push(await callView(server, contractId, source, "get_receipt", u64(i)));
+
+    const problems = [];
+    let prev = "00".repeat(32);
+    const rows = [];
+    for (const r of receipts) {
+      const kind = normEnum(r.kind);
+      const kindByte = kind === "Proof" ? 1 : 0;
+      const preimage = new Uint8Array(32 + 8 + 1 + 32 + 8);
+      preimage.set(new Uint8Array(r.prev_hash), 0);
+      new DataView(preimage.buffer).setBigUint64(32, BigInt(r.latch_id));
+      preimage[40] = kindByte;
+      preimage.set(new Uint8Array(r.hash), 41);
+      new DataView(preimage.buffer).setBigUint64(73, BigInt(r.timestamp));
+      const recomputed = await sha256Hex(preimage);
+      const receiptHash = hex(r.receipt_hash);
+      if (hex(r.prev_hash) !== prev) problems.push(`receipt ${r.index}: prev_hash does not link to previous receipt`);
+      if (recomputed !== receiptHash) problems.push(`receipt ${r.index}: recomputed hash mismatch`);
+      if (kind === "Proof") {
+        const latch = latches[Number(r.latch_id)];
+        if (!latch || hex(r.hash) !== hex(latch.proof_commitment))
+          problems.push(`receipt ${r.index}: proof hash != latch ${r.latch_id} commitment`);
+      }
+      prev = receiptHash;
+      rows.push(`<tr><td>${r.index}</td><td>${r.latch_id}</td><td>${kind}</td>
+        <td><code>${hex(r.hash)}</code></td><td><code>${receiptHash}</code></td>
+        <td>${new Date(Number(r.timestamp) * 1000).toISOString()}</td></tr>`);
+    }
+    if (receiptCount > 0 && prev !== head) problems.push("head_hash != last receipt_hash");
+
+    const latchRows = latches.map((l, i) => l && `<tr><td>${i}</td><td>${normEnum(l.status)}</td>
+      <td>${(Number(l.amount) / 1e7).toString()} (stroops ${l.amount})</td>
+      <td><code>${l.funder}</code></td><td><code>${l.worker}</code></td>
+      <td><code>${hex(l.proof_commitment)}</code></td>
+      <td>${new Date(Number(l.deadline) * 1000).toISOString()}</td></tr>`).join("");
+
+    out.innerHTML = `
+      <div class="${problems.length ? "bad" : "ok"}">
+        ${problems.length
+          ? "<strong>Chain verification FAILED:</strong><ul>" + problems.map(p => `<li>${p}</li>`).join("") + "</ul>"
+          : `<strong>Chain verified:</strong> ${receiptCount} receipt(s), every link and hash recomputes, head matches.`}
+        <br>Head hash: <code>${head}</code>
+      </div>
+      <h2>Latches (${latchCount})</h2>
+      <table><tr><th>id</th><th>status</th><th>amount</th><th>funder</th><th>worker</th><th>proof commitment</th><th>deadline</th></tr>${latchRows}</table>
+      <h2>Receipt chain (${receiptCount})</h2>
+      <table><tr><th>#</th><th>latch</th><th>kind</th><th>submitted hash</th><th>receipt hash</th><th>time</th></tr>${rows.join("")}</table>`;
+  } catch (e) {
+    out.innerHTML = `<div class="bad"><strong>Error:</strong> ${e.message}</div>`;
+  }
+};
+</script>
+</body>
+</html>
