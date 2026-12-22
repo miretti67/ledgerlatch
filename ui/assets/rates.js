@@ -16,40 +16,65 @@ let rates = {
 let historical = true;
 const params = new URLSearchParams(location.search);
 const localSelect = document.getElementById("local");
-for (const code of currencies) localSelect.add(new Option(code, code));
-if (currencies.includes(params.get("currency"))) localSelect.value = params.get("currency");
-function showEstimate() {
-  const amount = document.getElementById("estimate-amount");
-  const number = amount ? amount.value : document.getElementById("c-total").textContent.split(" ")[0];
-  const valid = /^\d{1,12}(?:\.\d{1,7})?$/.test(number) && Number(number) > 0;
-  const label = document.getElementById("estimate");
-  const fmtFiat = (code) =>
-    new Intl.NumberFormat("en-NG", {
-      style: "currency",
-      currency: code,
-      currencyDisplay: "narrowSymbol",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(Number(number) * rates[code.toLowerCase()]);
-  label.textContent = valid
-    ? "≈ " + fmtFiat("USD") + " USD  ·  " + fmtFiat(localSelect.value)
-    : "Use a positive amount with up to 12 digits and 7 decimals";
-  const date = new Date(rates.last_updated_at * 1000);
-  document.getElementById("quote-time").textContent =
+for (const code of currencies) localSelect?.add(new Option(code, code));
+if (localSelect && currencies.includes(params.get("currency")))
+  localSelect.value = params.get("currency");
+function quoteTime() {
+  return (
     (historical ? "Saved rate" : "Market rate") +
     " · " +
-    date.toISOString().slice(0, 16).replace("T", " ") +
-    " UTC";
+    new Date(rates.last_updated_at * 1000).toISOString().slice(0, 16).replace("T", " ") +
+    " UTC"
+  );
+}
+function equivalents(value) {
+  const codes = ["USD", "NGN"];
+  if (localSelect && localSelect.value !== "NGN") codes.push(localSelect.value);
+  return codes
+    .map((code) => {
+      const amount = Number(value) * rates[code.toLowerCase()];
+      const price = new Intl.NumberFormat("en-NG", {
+        style: "currency",
+        currency: code,
+        currencyDisplay: "narrowSymbol",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(amount > 0 && amount < 0.01 ? 0.01 : amount);
+      return (amount > 0 && amount < 0.01 ? "< " : "") + price + " " + code;
+    })
+    .join("  ·  ");
+}
+function showEstimate() {
+  document.querySelectorAll("[data-xlm]").forEach((el) => {
+    el.textContent = "Est. " + equivalents(el.dataset.xlm);
+    el.title = "CoinGecko · " + quoteTime() + ". Test XLM has no cash value.";
+  });
+  document.querySelectorAll("[data-rate]").forEach((el) => (el.textContent = quoteTime()));
+  if (!localSelect) return;
+  const amount = document.getElementById("estimate-amount");
+  const number = amount
+    ? amount.value
+    : document.getElementById("c-total").textContent.split(" ")[0];
+  const valid = /^\d{1,12}(?:\.\d{1,7})?$/.test(number) && Number(number) > 0;
+  document.getElementById("estimate").textContent = valid
+    ? "Est. " + equivalents(number)
+    : "Use a positive amount with up to 12 digits and 7 decimals";
+  document.getElementById("quote-time").textContent = quoteTime();
   if (amount) {
     const cta = document.getElementById("continue");
     cta.disabled = !valid;
     cta.onclick = () => {
       if (valid)
-        location.href = "app/?amount=" + encodeURIComponent(number) + "&currency=" + localSelect.value;
+        location.href =
+          "app/?amount=" +
+          encodeURIComponent(number) +
+          "&currency=" +
+          localSelect.value +
+          "#create";
     };
   }
 }
-localSelect.onchange = showEstimate;
+localSelect?.addEventListener("change", showEstimate);
 document.getElementById("estimate-amount")?.addEventListener("input", showEstimate);
 showEstimate();
 async function updateQuote() {

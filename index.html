@@ -61,29 +61,79 @@
       </header>
       <main>
         <section class="hero">
-          <img class="gesture" src="ui/assets/gesture.png" alt="" />
           <div class="hero-text">
-            <span class="pill">
-              <i></i>
-              Stellar testnet · No real funds
-            </span>
+            <span class="pill"><i></i>Testnet demo · No real funds</span>
             <h1>
-              Payment secured.
-              <br />
-              Proof releases it.
+              A better way to<br />
+              pay for work.
             </h1>
-            <p>
-              Stellar holds your payment for one job. When proof matches, anyone can release it to the worker. No approve button.
-            </p>
+            <p>Agree on the work. Secure the money. Release payment when delivery is proven.</p>
             <div class="hero-links">
-              <a class="main-action" href="#amount">Try a payment ↘</a>
-              <a href="ui/?receipt=5">Check a real proof ↗</a>
+              <a class="cta white" href="app/">Try LedgerLatch <span aria-hidden="true">↗</span></a>
+              <a href="#demo">See how it works <span aria-hidden="true">↓</span></a>
             </div>
           </div>
+          <div class="scene">
+            <a class="slip light" href="ui/?receipt=5">
+              <div class="slip-top">
+                <img src="docs/logo.svg" width="31" alt="LedgerLatch" />Testnet receipt #5
+              </div>
+              <h3>20 XLM</h3>
+              <span class="estimate-note" data-xlm="20"></span>
+              <small class="estimate-note" data-rate></small>
+              <div class="paid"><span aria-hidden="true">✓</span> Payment released</div>
+              <div class="tear"></div>
+              <div class="slip-base">CSV export <strong>View proof ↗</strong></div>
+            </a>
+          </div>
         </section>
-        <section class="estimate-panel" id="amount">
+        <section class="problem">
+          <h2>Both sides deserve certainty.</h2>
+          <p>
+            Workers shouldn’t have to chase a payment. Buyers want to know what they’ll get before
+            they pay. Agree on a file, a price and a deadline up front so you both know when the
+            money can move.
+          </p>
+        </section>
+        <section class="demo" id="demo">
+          <div class="demo-title">
+            <h2>How it works.</h2>
+            <span class="pill">One job · One milestone</span>
+          </div>
+          <div class="steps">
+            <article>
+              <small>01</small>
+              <h3>Secure the payment</h3>
+              <p>
+                The payer sets the terms and locks the agreed amount. Stellar holds the funds under
+                rules both sides can check.
+              </p>
+            </article>
+            <article>
+              <small>02</small>
+              <h3>Deliver the proof</h3>
+              <p>
+                The worker sends the file separately and reveals its digital fingerprint. The buyer
+                can check the file on their device.
+              </p>
+            </article>
+            <article>
+              <small>03</small>
+              <h3>Release the payment</h3>
+              <p>
+                When the fingerprint matches, anyone can trigger payment to the worker. No approve
+                button.
+              </p>
+            </article>
+          </div>
+          <p class="fine">
+            If the deadline passes while the job is still open, anyone can return the money to the
+            payer. A disputed job follows the referee’s rules.
+          </p>
+        </section>
+        <section class="estimate-panel light" id="amount">
           <div>
-            <label for="estimate-amount">You lock</label>
+            <label for="estimate-amount">Try an amount</label>
             <div class="amount-box">
               <input
                 id="estimate-amount"
@@ -98,116 +148,54 @@
           <div>
             <div class="equiv">
               <output id="estimate" aria-live="polite"></output>
-              <select id="local" aria-label="Local currency"></select>
+              <select id="local" aria-label="Additional reference currency"></select>
             </div>
             <div class="rate">
               <a href="https://www.coingecko.com/en/coins/stellar">CoinGecko</a>
               ·
               <span id="quote-time"></span>
               <br />
-              Market estimate only. Test XLM has no cash value.
+              You pay in XLM. Estimates only. Test XLM has no cash value.
             </div>
           </div>
           <button id="continue">Set up payment ↗</button>
         </section>
-        <section class="demo" id="demo">
-          <span class="pill">One job　 /　 One milestone</span>
-          <div class="demo-title"><h2>No approve button.</h2></div>
-          <div class="steps">
-            <article>
-              <small>01　 /　 Payer</small>
-              <h3>Lock the money.</h3>
-              <p>
-                Choose a worker, an amount and a deadline. Stellar holds the XLM under rules both sides
-                can check.
-              </p>
-            </article>
-            <article>
-              <small>02　 /　 Worker</small>
-              <h3>Share the proof.</h3>
-              <p>
-                Reveal the agreed file’s digital fingerprint. Send the actual file separately so the
-                buyer can check it.
-              </p>
-            </article>
-            <article>
-              <small>03　 /　 Anyone</small>
-              <h3>Release payment.</h3>
-              <p>
-                Once the fingerprint matches, anyone can trigger payment to the worker. The buyer can’t
-                veto it.
-              </p>
-            </article>
-          </div>
-          <div class="job">
-            <div>
-              <span class="pill">Why use crypto?</span>
-              <h2>One shared record.</h2>
-              <p>
-                Two people or software agents can check the same payment rules, proof and outcome on
-                Stellar. Neither needs access to the other’s bank or account.
-              </p>
-              <p>
-                Approval-based escrow can wait for a reviewer. Here the contract checks the proof. It
-                can’t judge quality or confirm the buyer received the file.
-              </p>
-            </div>
-            <article class="slip">
-              <div class="eyebrow">
-                <img src="docs/logo.svg" width="29" alt="" />
-                Agent job　/　Testnet
-              </div>
-              <h3>20 XLM</h3>
-              <p>Released · One CSV export</p>
-              <p>
-                One script used separate payer and worker accounts to lock funds, share proof and release
-                payment.
-              </p>
-              <a class="inline" href="ui/?receipt=5">Open proof link #5 ↗</a>
-            </article>
-          </div>
+        <section class="audience">
+          <h2>
+            Built for work that<br />
+            can be verified.
+          </h2>
           <div class="modes">
-            <img loading="lazy" src="ui/assets/pages.png" alt="" />
             <div>
-              <span class="pill">Mode A　 /　 Exact file</span>
-              <h3>Know the file already?</h3>
+              <span class="pill">You know the exact file</span>
+              <h3>An agent buying data</h3>
               <p>
-                Use its exact bytes to set the payment rule. An agent can check a versioned export this
-                way.
+                A research agent needs a particular CSV export. It can set the payment rule from the
+                expected file, then check the delivery against the public proof.
               </p>
             </div>
             <div>
-              <span class="pill">Mode B　 /　 Preview first</span>
-              <h3>Hiring a freelancer?</h3>
+              <span class="pill">You’ve seen a preview</span>
+              <h3>A client hiring a designer</h3>
               <p>
-                Review a design preview. Lock a small amount against the worker’s file commitment. A
-                preview alone cannot guarantee the final file.
+                Review the preview, then secure a small payment using the designer’s file
+                commitment. You still need to trust that the preview represents the final file.
               </p>
             </div>
           </div>
-          <div class="eyebrow">
-            <span class="plus"></span>
-            Other recorded testnet examples
-          </div>
+        </section>
+        <section class="evidence">
           <div class="demo-title">
-            <h2>Other ways to settle.</h2>
-            <a class="inline" href="ui/">
-              Check the receipts
-              <svg
-                class="arr"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                aria-hidden="true"
-              >
-                <path d="M4 20 20 4M4 4h16v16" />
-              </svg>
-            </a>
+            <h2>Every step leaves a record.</h2>
+            <a href="ui/?receipt=5" class="inline">Check the CSV payment ↗</a>
           </div>
+          <p>
+            Stellar records the payment and its outcome. Anyone can check the proof without seeing
+            the file. Here’s how three other testnet jobs ended.
+          </p>
           <div class="outcomes">
             <article>
-              <div class="eyebrow">+　Latch A　/　Released</div>
+              <div class="eyebrow">+　Job A　/　Payment released</div>
               <svg
                 viewBox="0 0 300 142"
                 fill="none"
@@ -259,10 +247,11 @@
                 <path d="M10 127.1 H72 C163 127.1 126 127.1 215 127.1 H290" />
               </svg>
               <h3>10 XLM</h3>
-              <p>The worker proved both milestones and received 6 XLM, then 4 XLM.</p>
+              <span data-xlm="10" class="estimate-note"></span>
+              <p>The worker received two payments after proving each milestone.</p>
             </article>
             <article>
-              <div class="eyebrow">+　Latch B　/　Refunded</div>
+              <div class="eyebrow">+　Job B　/　Payment returned</div>
               <svg
                 viewBox="0 0 300 142"
                 fill="none"
@@ -310,10 +299,11 @@
                 <path d="M20 63.3H199 A7.700000000000003 7.700000000000003 0 0 1 199 78.7H20" />
               </svg>
               <h3>5 XLM</h3>
-              <p>The deadline passed without proof. The funder received all 5 XLM back.</p>
+              <span data-xlm="5" class="estimate-note"></span>
+              <p>The deadline passed without proof. The payer received the full amount back.</p>
             </article>
             <article>
-              <div class="eyebrow">+　Latch C　/　Disputed</div>
+              <div class="eyebrow">+　Job C　/　Payment split</div>
               <svg
                 viewBox="0 0 300 142"
                 fill="none"
@@ -328,7 +318,9 @@
                 <path d="M10 50.6 H72 C163 50.6 126 21.6 215 21.6 H290" />
                 <path d="M10 52.5 H72 C163 52.5 126 23.5 215 23.5 H290" />
                 <path d="M10 54.4 H72 C163 54.4 126 25.4 215 25.4 H290" />
-                <path d="M10 56.3 H72 C163 56.3 126 27.299999999999997 215 27.299999999999997 H290" />
+                <path
+                  d="M10 56.3 H72 C163 56.3 126 27.299999999999997 215 27.299999999999997 H290"
+                />
                 <path d="M10 58.2 H72 C163 58.2 126 29.2 215 29.2 H290" />
                 <path
                   d="M10 60.099999999999994 H72 C163 60.099999999999994 126 31.099999999999998 215 31.099999999999998 H290"
@@ -337,7 +329,9 @@
                 <path d="M10 63.9 H72 C163 63.9 126 34.9 215 34.9 H290" />
                 <path d="M10 65.8 H72 C163 65.8 126 36.8 215 36.8 H290" />
                 <path d="M10 67.7 H72 C163 67.7 126 38.7 215 38.7 H290" />
-                <path d="M10 69.6 H72 C163 69.6 126 40.599999999999994 215 40.599999999999994 H290" />
+                <path
+                  d="M10 69.6 H72 C163 69.6 126 40.599999999999994 215 40.599999999999994 H290"
+                />
                 <path d="M10 71.5 H72 C163 71.5 126 42.5 215 42.5 H290" />
                 <path d="M10 73.4 H72 C163 73.4 126 44.4 215 44.4 H290" />
                 <path d="M10 75.3 H72 C163 75.3 126 46.3 215 46.3 H290" />
@@ -361,9 +355,11 @@
                 <path d="M10 98.1 H72 C163 98.1 126 127.1 215 127.1 H290" />
               </svg>
               <h3>3 XLM</h3>
-              <p>The arbiter awarded 2.1 XLM to the worker and 0.9 XLM to the funder.</p>
+              <span data-xlm="3" class="estimate-note"></span>
+              <p>The referee awarded 70% to the worker and 30% to the payer.</p>
             </article>
           </div>
+          <p class="fine">Estimates from CoinGecko · <span data-rate></span></p>
           <div class="record">
             <div class="eyebrow">6 linked receipts</div>
             <a
@@ -372,60 +368,63 @@
             >
               40eac454…889b ↗
             </a>
-            <span>Chain check　✓ PASS</span>
-            <a href="https://github.com/miretti67/ledgerlatch/blob/main/src/test.rs">49/49 tests ↗</a>
+            <span>Recorded check　✓ PASS</span>
+            <a href="https://github.com/miretti67/ledgerlatch/blob/main/src/test.rs"
+              >49/49 tests ↗</a
+            >
           </div>
         </section>
         <section class="faq">
-          <h2>Before you start.</h2>
+          <h2>Common questions.</h2>
           <div>
             <details open>
               <summary>What counts as proof?</summary>
               <p>
-                The commitment is the hash of the agreed file’s hash. The worker reveals the inner hash.
-                Anyone can release that milestone once the contract verifies the match. A reveal proves
-                knowledge of a digest. Someone can share a digest without sending the file.
+                The commitment is the hash of the agreed file’s hash. The worker reveals the inner
+                hash. Anyone can release that milestone once the contract verifies the match. A
+                reveal proves knowledge of a digest. Someone can share a digest without sending the
+                file.
                 <a href="ui/#file-check">Check the file against the proof receipt ↗</a>
               </p>
             </details>
             <details>
               <summary>Can an agent use this today?</summary>
               <p>
-                A client can call the contract through the Stellar SDK. This demo uses testnet accounts.
-                Automated signing, spend limits and evaluation of generated work belong in the agent’s
-                own system. Check fees before signing. They can exceed the payout.
+                A client can call the contract through the Stellar SDK. This demo uses testnet
+                accounts. Automated signing, spend limits and evaluation of generated work belong in
+                the agent’s own system. Check fees before signing. They can exceed the payout.
               </p>
             </details>
             <details>
               <summary>Who checks quality?</summary>
               <p>
                 People do. Review a preview before funding. If you name an arbiter, either party can
-                dispute an open milestone up to its deadline. Once proof is accepted, the dispute window
-                closes.
+                dispute an open milestone up to its deadline. Once proof is accepted, the dispute
+                window closes.
               </p>
             </details>
             <details>
               <summary>What if there’s a dispute?</summary>
               <p>
                 Choose an arbiter together before funding. Either party can dispute an eligible
-                milestone. The arbiter decides how to split the funds. Without an arbiter, the dispute
-                option is unavailable. The referee has seven days. After that, anyone can trigger a 50/50
-                split.
+                milestone. The arbiter decides how to split the funds. Without an arbiter, the
+                dispute option is unavailable. The referee has seven days to decide. After that,
+                anyone can trigger an equal split. The payer gets any leftover unit.
               </p>
             </details>
             <details>
               <summary>What does the proof link verify?</summary>
               <p>
-                Anyone can use the verifier without a wallet. It reads the testnet contract, checks the
-                milestones, and recomputes the linked receipts for checkpoints, proofs, disputes and
-                resolutions. Check the separate release transaction to confirm payment.
+                Anyone can use the verifier without a wallet. It reads the testnet contract, checks
+                the milestones, and recomputes the linked receipts for checkpoints, proofs, disputes
+                and resolutions. Check the separate release transaction to confirm payment.
               </p>
             </details>
             <details>
               <summary>What if the worker misses the deadline?</summary>
               <p>
-                Anyone can trigger a refund to the payer once an open milestone expires. A disputed job
-                follows the referee rules. A proven job is already eligible for release.
+                Anyone can trigger a refund to the payer once an open milestone expires. A disputed
+                job follows the referee rules. A proven job is already eligible for release.
               </p>
             </details>
             <details>
@@ -437,6 +436,10 @@
             </details>
           </div>
         </section>
+        <section class="closing light">
+          <h2>Start with a better way to work.</h2>
+          <a class="cta" href="app/">Try LedgerLatch ↗</a>
+        </section>
       </main>
       <footer>
         <a href="./" class="brand">
@@ -446,7 +449,9 @@
           <a href="./app/">Escrow app</a>
           <a href="./ui/">Verify a payment</a>
           <a href="https://github.com/miretti67/ledgerlatch">GitHub ↗</a>
-          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md">Judge guide ↗</a>
+          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md"
+            >Judge guide ↗</a
+          >
           <a href="https://dorahacks.io/build/55919">DoraHacks ↗</a>
         </div>
         <div class="bottom">
