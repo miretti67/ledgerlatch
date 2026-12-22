@@ -1,8 +1,8 @@
 //! LedgerLatch — milestone escrow for agent/human freelance work on Stellar.
 //!
 //! A funder locks a token amount into a "latch" naming a worker, one or more
-//! milestones (each with its own amount, SHA-256 proof commitment of the
-//! agreed deliverable, and deadline), and optionally an arbiter. The worker
+//! milestones (each with its own amount, a commitment to the agreed
+//! deliverable digest, and deadline), and optionally an arbiter. The worker
 //! records progress as checkpoint receipts and finally submits each
 //! milestone's deliverable hash. Every receipt — checkpoint, proof, dispute,
 //! resolution — is appended to a single global, append-only chain where each
@@ -21,7 +21,7 @@
 //! - Disputes (only if an arbiter was named at creation): either party may
 //!   dispute an *open* milestone up to its deadline, freezing it; the arbiter
 //!   then splits it by basis points. A proven milestone cannot be disputed —
-//!   the hash either matches the agreed deliverable or it does not — and an
+//!   the reveal only establishes knowledge of the digest — and an
 //!   expired milestone cannot be disputed either, so a dispute can never be
 //!   used to block a refund that has already come due.
 //! - Funding is verified by balance delta: the contract's token balance must
@@ -110,7 +110,7 @@ impl MilestoneStatus {
 pub enum ReceiptKind {
     /// Progress checkpoint hash recorded by the worker (does not unlock).
     Checkpoint,
-    /// Deliverable hash matching a milestone commitment (unlocks release).
+    /// Inner digest opening a milestone commitment (unlocks release).
     Proof,
     /// Evidence hash supplied by the party raising a dispute.
     Dispute,
@@ -123,7 +123,7 @@ pub enum ReceiptKind {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MilestoneSpec {
     pub amount: i128,
-    /// SHA-256 of the agreed deliverable for this milestone.
+    /// SHA-256(SHA-256(deliverable bytes)). Pass only this outer digest at creation.
     pub proof_commitment: BytesN<32>,
     /// Ledger timestamp (seconds) by which proof must be submitted.
     pub deadline: u64,
@@ -437,8 +437,8 @@ impl LedgerLatch {
         Ok(head)
     }
 
-    /// Worker submits a milestone's deliverable hash. It must equal that
-    /// milestone's commitment; a wrong hash is rejected and nothing is
+    /// The worker reveals h = SHA-256(deliverable bytes). Its SHA-256 must
+    /// equal the public commitment. An invalid reveal is rejected and nothing is
     /// recorded. On a match the proof is chained into the receipt log and
     /// the milestone becomes `Proven`. Returns the new chain head.
     pub fn submit_proof(
@@ -463,7 +463,10 @@ impl LedgerLatch {
         if env.ledger().timestamp() > milestone.deadline {
             return Err(Error::DeadlinePassed);
         }
-        if proof_hash != milestone.proof_commitment {
+        // Hash the raw 32-byte reveal, never its hexadecimal representation.
+        // The receipt records the reveal so a reader can repeat this check.
+        let commitment: BytesN<32> = env.crypto().sha256(&Bytes::from_slice(&env, &proof_hash.to_array())).into();
+        if commitment != milestone.proof_commitment {
             return Err(Error::WrongProof);
         }
 

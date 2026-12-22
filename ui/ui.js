@@ -7,7 +7,7 @@ const esc = (v) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
-const DEMO_CONTRACT = "CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP";
+const DEMO_CONTRACT = "CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6";
 const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const MAX_ENTRIES = 10000; // refuse absurd counts instead of hanging the tab
 const KIND_BYTES = { Checkpoint: 0, Proof: 1, Dispute: 2, Resolution: 3 };
@@ -138,9 +138,9 @@ async function verify() {
       if (kind === "Proof" && milestoneIndex !== null) {
         const latch = latches[Number(r.latch_id)];
         const milestone = latch && latch.milestones[Number(milestoneIndex)];
-        if (!milestone || hex(r.hash) !== hex(milestone.proof_commitment))
+        if (!milestone || (await sha256Hex(new Uint8Array(r.hash))) !== hex(milestone.proof_commitment))
           problems.push(
-            `receipt ${r.index}: proof hash != latch ${r.latch_id} milestone ${milestoneIndex} commitment`,
+            `receipt ${r.index}: SHA-256(reveal) differs from latch ${r.latch_id} milestone ${milestoneIndex} commitment`,
           );
       }
       prev = receiptHash;
@@ -177,7 +177,7 @@ async function verify() {
         problems.push(`demo contract: latch B expected Refunded, got ${mst(1, 0)}`);
       if (mst(2, 0) !== "Resolved")
         problems.push(`demo contract: latch C expected Resolved, got ${mst(2, 0)}`);
-      const DEMO_HEAD = "54b1b5730a3147502e03a469aec7e64b95094d5dcff67e810e4aa254deeea080";
+      const DEMO_HEAD = "01c6ae3825bc0d1cdfc2dbfcd7ffba0b6a1e805fdb91a238aee35774a2940ef4";
       if (receipts[4] && hex(receipts[4].receipt_hash) !== DEMO_HEAD)
         problems.push("The fifth receipt differs from the recorded demo head.");
     }
@@ -267,7 +267,11 @@ $("c-build").onclick = async () => {
     if (stroops <= 0n) throw new Error("amount must be positive");
     const days = Number($("c-days").value);
     if (!Number.isFinite(days) || days <= 0) throw new Error("deadline days must be positive");
-    const commitment = await sha256Text($("c-deliverable").value);
+    const inner = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode($("c-deliverable").value),
+    );
+    const commitment = await sha256Hex(inner);
     const deadline = Math.floor(Date.now() / 1000) + Math.round(days * 86400);
     const preview = {
       unsigned_preview_only: true,
@@ -284,12 +288,12 @@ $("c-build").onclick = async () => {
             : " (custom SAC — e.g. testnet USDC; funder needs the asset + trustline)"),
         amount_stroops: stroops.toString(),
         amount_units_7dec: fmtAmount(stroops),
-        proof_commitment_sha256: commitment,
+        proof_commitment: commitment,
         deadline_unix: deadline,
         deadline_iso: new Date(deadline * 1000).toISOString(),
         arbiter: null,
       },
-      note: "Not signed, not submitted. Share the deliverable text/hash agreement with the worker before funding.",
+      note: "Not signed, not submitted. Share only the outer commitment before funding.",
     };
     out.innerHTML = `<div class="banner warn"><strong>Unsigned preview — nothing sent.</strong></div><pre>${esc(JSON.stringify(preview, null, 2))}</pre>`;
   } catch (e) {
@@ -331,7 +335,7 @@ $("p-build").onclick = async () => {
       .setTimeout(300)
       .build();
     out.innerHTML = `<div class="banner warn"><strong>Unsigned XDR — not signed, not submitted.</strong>
-      Proof hash <code>${esc(proofHashHex)}</code>. The contract will reject it if it does not match
+      Proof hash <code>${esc(proofHashHex)}</code>. The contract hashes these raw bytes and checks the result against
       the milestone commitment. Simulate/sign in your own wallet tooling (testnet) if you choose.</div>
       <pre>${esc(tx.toXDR())}</pre>`;
   } catch (e) {
@@ -343,4 +347,39 @@ $("p-build").onclick = async () => {
 
 $("settings").oninput = () => {
   $("out").textContent = "Settings changed. Fetch the new state to verify it.";
+};
+
+function openFileCheck() {
+  if (location.hash === "#file-check") $("file-check").open = true;
+}
+openFileCheck();
+window.addEventListener("hashchange", openFileCheck);
+for (const id of ["expected", "file-input"]) {
+  $(id).oninput = () => $("comparison").replaceChildren();
+}
+$("hash-file").onclick = async () => {
+  const out = $("comparison");
+  const file = $("file-input").files[0];
+  const expected = $("expected").value.trim().toLowerCase();
+  if (!file) return (out.textContent = "Select a file first.");
+  if (expected && !/^[0-9a-f]{64}$/.test(expected))
+    return (out.textContent = "Enter all 64 hexadecimal characters from the proof receipt.");
+  try {
+    $("hash-file").disabled = true;
+    const inner = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    const outer = await sha256Hex(inner);
+    if ($("file-input").files[0] !== file || $("expected").value.trim().toLowerCase() !== expected)
+      return;
+    const mismatch = expected && hex(inner) !== expected;
+    const message = !expected
+      ? "Public commitment"
+      : mismatch
+        ? "File does not match the submitted hash"
+        : "File matches the submitted hash";
+    out.innerHTML = `<div class="banner ${mismatch ? "bad" : ""}"><strong>${message}</strong><br>Share this commitment before funding<br><code>${outer}</code></div>`;
+  } catch {
+    out.textContent = "Could not read the file. Try a smaller file in a secure browser context.";
+  } finally {
+    $("hash-file").disabled = false;
+  }
 };

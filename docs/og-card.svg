@@ -9,7 +9,7 @@
 <text x="64" y="318" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19" fill="#56616D">Proof hashes and decisions recorded in</text>
 <text x="64" y="346" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19" fill="#56616D">a hash-chained receipt log.</text>
 <text x="64" y="424" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="15" letter-spacing="1.5" fill="#161A20">TESTNET - NO REAL FUNDS</text>
-<text x="64" y="540" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#56616D">42/42 tests - no custodian - unsigned builders</text>
+<text x="64" y="540" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#56616D">44/44 tests - no custodian - unsigned builders</text>
 <rect x="690" y="96" width="446" height="438" rx="14" fill="#FFFFFF" stroke="#D9DEE4"/>
 <text x="722" y="148" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19" font-weight="650" fill="#161A20">Demo escrows</text>
 <g font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19">
@@ -27,5 +27,5 @@
 </g>
 <line x1="722" y1="478" x2="1104" y2="478" stroke="#D9DEE4"/>
 <text x="722" y="508" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="15" fill="#56616D">5 receipts</text>
-<text x="1104" y="508" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="15" fill="#161A20">54b1b573...a080</text>
+<text x="1104" y="508" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="15" fill="#161A20">01c6ae38...0ef4</text>
 </svg>

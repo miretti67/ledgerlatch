@@ -7,8 +7,8 @@ funds, no wallet or sign-in needed to verify.
 
 ## 1. The deployed contract (30 seconds)
 
-- Contract ID: `CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP`
-- Explorer: https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP
+- Contract ID: `CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6`
+- Explorer: https://stellar.expert/explorer/testnet/contract/CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6
 
 The recorded demo run on that contract exercised **every settlement path**:
 
@@ -27,24 +27,28 @@ machine-readable record (tx hashes + final state): `demo-output.json`.
 python3 -m http.server -d ui 8080   # then open http://localhost:8080
 ```
 
-[Open the verifier on GitHub Pages](https://miretti67.github.io/ledgerlatch/ui/).
-It also works with the local server above. Keep the scripts and assets in
-the `ui/` directory together. Web Crypto requires HTTPS or localhost.
+Use the review branch `design/ledgerlatch-review` locally. Pages serves
+main and still points at the superseded contract. Use HTTPS or localhost.
 
 The contract ID is prefilled. Click **Fetch state & verify chain**. The page
 reads latch/receipt state via Soroban RPC simulation (read-only) and
 recomputes every link in your browser:
 `receipt_hash = SHA-256(prev_hash ‖ latch_id ‖ kind ‖ milestone ‖ worker_bps ‖ hash ‖ timestamp)`.
 
-**Expected result, verbatim banner:**
+**Expected result (abridged):**
 
 > PASS — Chain integrity verified: 5 receipt(s)… latch A milestones
 > Released/Released, latch B Refunded, latch C Resolved as advertised
 
 **Expected chain head hash:**
-`54b1b5730a3147502e03a469aec7e64b95094d5dcff67e810e4aa254deeea080`
-(short form `54b1b573…a080`). If the banner or head differs, something is
-wrong — that is the point of the check.
+`01c6ae3825bc0d1cdfc2dbfcd7ffba0b6a1e805fdb91a238aee35774a2940ef4`
+(short form `01c6ae38…0ef4`). If the banner or head differs, something is
+worth checking. New activity can extend the chain. Receipt 4 (zero-based)
+must always match the recorded head above. Each Proof receipt stores h,
+and the verifier compares SHA-256 of those 32 bytes with the milestone
+commitment. To try the file check, save the exact UTF-8 text
+`ledgerlatch demo milestone 0: draft deliverable v1` with no trailing
+newline. Compare it locally against receipt 1’s submitted hash.
 
 ## 3. Run the tests / rerun the demo
 
@@ -52,7 +56,8 @@ Prerequisites: Rust ≥ 1.91 (tests run on host), Stellar CLI ≥ 30 only for
 building the wasm / rerunning the demo.
 
 ```bash
-cargo test                  # 42 unit tests, expect 42 passed / 0 failed
+cargo test                  # 44 unit tests, expect 44 passed / 0 failed
+python3 verify_demo.py      # offline recording consistency, independent of RPC
 rustup target add wasm32v1-none
 stellar contract build      # -> target/wasm32v1-none/release/ledgerlatch.wasm
 pip install -r requirements.txt
@@ -70,16 +75,17 @@ checkpoint cap, mixed disputed+expired+proven settlement. See
 
 | Criterion | What to look at |
 |---|---|
-| **Working product (30)** | Live testnet contract above; all three settlement paths (partial release, refund, arbiter dispute split) executed with recorded tx hashes; verifier UI recomputes the chain from RPC in-browser; `cargo test` 42/42; CI badge in README; demo script reruns the whole lifecycle on a fresh contract. |
-| **Innovation (25)** | Release is tied to an objective **proof-hash commitment**, not a custodian or an "approve" click: anyone can trigger payout of proven milestones, so earned payment can't be held hostage. Every checkpoint/proof/dispute/resolution — including the dispute split's milestone index and bps — is bound into one global hash-chained receipt log, so history can't be rewritten or reordered. |
-| **Market fit (25)** | First-user hypothesis: a small agency paying a freelance automation developer $180 + $120 milestones against agreed-file hashes; agent/human work marketplaces where deliverables are machine-checkable. README "Market fit" has the comparison table (StellarPay Guard invoices, x402 guardrail cluster, multisig, platform escrow), an illustrative ~1%-of-release pricing sketch (nothing live), and honest limits (no users yet, testnet only). |
-| **Code quality (20)** | 42 adversarial tests incl. unmocked-auth and fee-on-transfer rollback; overflow-safe bps math; balance-delta funding check; storage TTL handling with permissionless bumps; events for indexers; MIT `LICENSE`; CI on every push/PR; `ROUNDS.md` documents the review rounds and what was accepted/rejected. |
+| **Working product (30)** | Live testnet contract above; all three settlement paths (partial release, refund, arbiter dispute split) executed with recorded tx hashes; verifier UI recomputes the chain from RPC in-browser; `cargo test` 44/44; CI badge in README; demo script reruns the whole lifecycle on a fresh contract. |
+| **Innovation (25)** | A public commitment C equals SHA-256 of a file digest h. Submitting C verbatim fails. Revealing h enables permissionless release. The linked log binds each proof, checkpoint, dispute and ruling, including the split in basis points. |
+| **Market fit (25)** | A small agency previews finished exports and funds a portion per version. Delivery remains separate. The buyer checks the received bytes against the proof receipt. |
+| **Code quality (20)** | 44 adversarial tests incl. unmocked-auth and fee-on-transfer rollback; overflow-safe bps math; balance-delta funding check; storage TTL handling with permissionless bumps; events for indexers; MIT `LICENSE`; CI on every push/PR; `ROUNDS.md` documents the review rounds and what was accepted/rejected. |
 
 ## Honest limits (also in README)
 
-- A proof hash proves the **agreed artifact** was delivered by the deadline;
-  it does not judge subjective quality. The arbiter path covers partial
-  delivery, and an arbiter is a trusted party by definition.
+- A reveal proves knowledge of the digest. It cannot establish possession
+  or delivery of the file. Humans assess quality. A named arbiter can
+  settle a dispute raised before proof while the milestone is still open
+  and on time. No timeout forces the arbiter to respond.
 - Testnet only, unaudited, no users yet. The demo escrows native XLM; the
   contract accepts any Stellar Asset Contract token, and README
   "Tokens / USDC" spells out the testnet-USDC route (trustline, derive the

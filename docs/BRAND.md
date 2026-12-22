@@ -72,9 +72,9 @@ padlock, bolt, keyhole, coin, bank, shield, or "secure" badge.
 
 Editorial overview, not a dashboard screenshot: headline + mechanism line
 + unmissable `TESTNET DEMO · NO REAL FUNDS` badge + three factual metrics
-(3 demo escrows, 5 receipts, 42/42 tests) left; white receipt-chain panel
+(3 demo escrows, 5 receipts, 44/44 tests) left; white receipt-chain panel
 right with the five real receipts (checkpoint, proof, proof, dispute,
-resolution) and the real head `54b1b573…a080`. Money destinations are
+resolution) and the real head `01c6ae38…0ef4`. Money destinations are
 stated (released to worker / refunded to funder / arbiter split). OG card
 simplifies to the three escrow outcomes. No invented hashes, users, or
 traction; no "verified" claim baked into static art — verification is
@@ -98,7 +98,7 @@ respected.
 1. Every visual claim must be checkable on testnet or in `cargo test`.
 2. "Testnet / no real funds" appears on every surface.
 3. Unsigned builders are always labelled unsigned.
-4. A matching hash proves the agreed artifact arrived — visuals/copy must
-   never imply it judges quality.
+4. A reveal proves knowledge of a digest. Never imply file possession,
+   handoff or quality is guaranteed.
 5. Screenshots show real state; if state changes, re-shoot, don't edit
    pixels.

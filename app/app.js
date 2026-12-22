@@ -1,8 +1,8 @@
 const $ = (id) => document.getElementById(id);
-const CONTRACT = "CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP";
+const CONTRACT = "CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6";
 const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
 const RPC = "https://soroban-testnet.stellar.org";
-const READ_SOURCE = "GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ";
+const READ_SOURCE = "GDZBBNC765LJB5CFVP2MED2IZTL4XLHGYRD2J2PVLECIHREWELGGT2EH";
 const server = new StellarSdk.rpc.Server(RPC);
 const esc = (v) =>
   String(v).replace(
@@ -81,7 +81,7 @@ $("wallet-action").onclick = $("connect").onclick = async () => {
 };
 walletUI();
 const actions = {
-  proof: ["Worker · Submit the exact text agreed for this milestone.", "Deliverable text"],
+  proof: ["Worker · Reveal the agreed file or text digest.", "Deliverable text"],
   checkpoint: ["Worker · Record progress without releasing funds.", "Checkpoint text"],
   release: ["Anyone can trigger payment of every proven milestone to the worker."],
   refund: ["Return expired, unproven funds to the funder."],
@@ -94,6 +94,8 @@ function operation() {
   $("role").textContent = desc;
   $("text-label").textContent = label || "";
   $("a-text").value = "";
+  $("a-file").value = "";
+  $("proof-file").hidden = key !== "proof";
   $("a-text").placeholder = label || "";
   $("text-wrap").hidden = !label;
   $("ms-wrap").hidden = !["proof", "dispute", "resolve"].includes(key);
@@ -127,8 +129,11 @@ $("create").oninput = () => {
 $("manage").oninput = () => {
   $("a-out").replaceChildren();
 };
-async function sha256(text) {
-  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+async function digest(bytes) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+}
+function sha256(text) {
+  return digest(new TextEncoder().encode(text));
 }
 async function buildTx(source, method, args) {
   const account = await server.getAccount(source);
@@ -236,7 +241,17 @@ function addMs() {
   d.innerHTML = `<div class="ms-heading"><strong></strong><button type="button">Remove</button></div>
  <div class="two"><label>Amount (XLM)<input class="ms-amt" inputmode="decimal" value="1"></label>
  <label>Deadline (days from now)<input class="ms-days" type="number" min="1" value="7"></label></div>
- <label>Agreed deliverable text<input class="ms-del" placeholder="Exact text to hash locally"></label>`;
+ <label>Commitment source<select class="ms-mode"><option value="outer">Public commitment from worker</option><option value="text">Exact deliverable text</option></select></label>
+ <label><span class="ms-label">Public commitment · SHA-256 of the file hash</span><input class="ms-del" autocomplete="off" placeholder="64 hexadecimal characters"></label>`;
+  d.querySelector(".ms-mode").onchange = (event) => {
+    const text = event.target.value === "text";
+    const input = d.querySelector(".ms-del");
+    input.value = "";
+    input.placeholder = text ? "Exact text to hash twice locally" : "64 hexadecimal characters";
+    d.querySelector(".ms-label").textContent = text
+      ? "Deliverable text"
+      : "Public commitment · SHA-256 of the file hash";
+  };
   $("milestones").appendChild(d);
   d.querySelector("button").onclick = () => {
     d.remove();
@@ -259,9 +274,16 @@ $("c-submit").onclick = async () => {
     for (const el of document.querySelectorAll(".ms-group")) {
       const amount = parseXlm(el.querySelector(".ms-amt").value);
       if (amount <= 0n) throw new Error("amounts must be positive");
-      if (!el.querySelector(".ms-del").value.trim())
-        throw Error("Enter the agreed text for each milestone.");
-      const commitment = await sha256(el.querySelector(".ms-del").value);
+      const value = el.querySelector(".ms-del").value;
+      const isText = el.querySelector(".ms-mode").value === "text";
+      if (!value.trim()) throw Error("Provide a commitment or text for every milestone.");
+      if (!isText && !/^[0-9a-f]{64}$/i.test(value.trim()))
+        throw Error("A public commitment must contain 64 hexadecimal characters.");
+      const commitment = isText
+        ? await digest(await sha256(value))
+        : Uint8Array.from(value.trim().match(/../g), (pair) => parseInt(pair, 16));
+      if (specs.some((spec) => hex(StellarSdk.scValToNative(spec).proof_commitment) === hex(commitment)))
+        throw Error("Use a distinct commitment for each milestone. A reveal can be reused.");
       const days = Number(el.querySelector(".ms-days").value);
       if (!Number.isSafeInteger(days) || days < 1) throw new Error("deadline days must be positive");
       const deadline = BigInt(Math.floor(Date.now() / 1000) + Math.round(days * 86400));
@@ -307,10 +329,13 @@ $("a-submit").onclick = async () => {
       throw Error("Enter a valid escrow ID.");
     if (!$("ms-wrap").hidden && (!$("a-ms").value || !Number.isInteger(ms) || ms < 0 || ms > 9))
       throw Error("Milestone index must be 0–9.");
-    if (!$("text-wrap").hidden && !$("a-text").value.trim()) throw Error("Enter the required text.");
+    const file = act === "proof" && $("a-file").files[0];
+    if (file && $("a-text").value) throw Error("Choose a file or enter text, never both.");
+    if (!file && !$("text-wrap").hidden && !$("a-text").value.trim())
+      throw Error("Enter the required text.");
     if (act === "resolve" && (!/^\d+$/.test($("a-bps").value) || Number($("a-bps").value) > 10000))
       throw Error("Enter a worker share between 0 and 10000.");
-    const hash = await sha256($("a-text").value);
+    const hash = file ? await digest(await file.arrayBuffer()) : await sha256($("a-text").value);
     const me = wallet || READ_SOURCE;
     const map = {
       proof: [
@@ -366,8 +391,15 @@ async function refresh() {
       prev = new Uint8Array(32),
       chainOk = true;
     const KIND = { Checkpoint: 0, Proof: 1, Dispute: 2, Resolution: 3 };
+    const latches = [];
+    for (let i = 0; i < lc; i++) latches.push(await callView("get_latch", u64(i)));
     for (let i = 0; i < rc; i++) {
       const r = await callView("get_receipt", u64(i));
+      if (norm(r.kind) === "Proof") {
+        const milestone = latches[Number(r.latch_id)]?.milestones[r.milestone_index];
+        if (!milestone || hex(await digest(new Uint8Array(r.hash))) !== hex(milestone.proof_commitment))
+          chainOk = false;
+      }
       // recompute link: SHA256(prev||latch_be64||kind||ms_be32|FFFFFFFF||bps_be32|FFFFFFFF||hash||ts_be64)
       const buf = new Uint8Array(32 + 8 + 1 + 4 + 4 + 32 + 8);
       let o = 0;
@@ -395,9 +427,10 @@ async function refresh() {
       prev = new Uint8Array(r.receipt_hash);
       rows += `<tr><td>${i}</td><td>${esc(norm(r.kind))}</td><td>escrow ${esc(r.latch_id)}${r.milestone_index == null ? "" : " · ms " + esc(r.milestone_index)}</td><td class="mono">${esc(hex(r.receipt_hash).slice(0, 12))}…</td></tr>`;
     }
+    if (hex(prev) !== head) chainOk = false;
     let latchRows = "";
     for (let i = 0; i < lc; i++) {
-      const l = await callView("get_latch", u64(i));
+      const l = latches[i];
       const ms = l.milestones
         .map((m, j) => `ms${j}: ${fmt(m.amount)} XLM — <strong>${esc(norm(m.status))}</strong>`)
         .join("<br>");

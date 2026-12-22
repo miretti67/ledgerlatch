@@ -19,5 +19,5 @@ jobs:
           targets: wasm32v1-none
       - name: Cache cargo registry and build artifacts
         uses: Swatinem/rust-cache@v2
-      - name: Run unit tests (42)
+      - name: Run unit tests (44)
         run: cargo test --locked

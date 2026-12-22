@@ -14,8 +14,12 @@ Known trust assumptions, by design:
   token with honest transfer semantics). Creation verifies the balance
   delta, so fee-on-transfer tokens are rejected at funding; tokens that
   misbehave only on outgoing transfers or rebase balances are unsupported.
-- A proof hash proves delivery of the agreed artifact, not its subjective
-  quality.
+- A successful reveal establishes knowledge of a file digest only. The
+  digest can be shared independently of possession, quality or delivery.
+  Never use a previously revealed digest, including one posted in a checkpoint.
+  Never fund a single-hash deployment. A worker could copy its public value.
+- The dispute window ends when a proof is accepted or the deadline passes.
+  A nonresponsive arbiter can strand a disputed balance indefinitely.
 
 Found a bug? Please open a GitHub issue on this repository describing the
 testnet contract ID, latch/milestone involved, and the transaction hash.

@@ -102,17 +102,17 @@
           <div class="step s1">
             <span class="plus" aria-hidden="true"></span>
             <h3>Lock</h3>
-            <p>Set the amount, deadline and proof hash.</p>
+            <p>Preview the work. Lock a portion.</p>
           </div>
           <div class="step s2">
             <span class="plus" aria-hidden="true"></span>
             <h3>Prove</h3>
-            <p>Submit the hash of the agreed work.</p>
+            <p>Reveal the hash. Send the file.</p>
           </div>
           <div class="step s3">
             <span class="plus" aria-hidden="true"></span>
             <h3>Release</h3>
-            <p>Pay the worker when the hashes match.</p>
+            <p>Release on match. Verify the file.</p>
           </div>
           <a class="bigarrow" href="app/">
             Open app
@@ -318,13 +318,17 @@
           <div class="record">
             <div class="eyebrow">5 linked receipts</div>
             <a
-              href="https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP"
+              href="https://stellar.expert/explorer/testnet/contract/CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6"
               class="mono"
             >
-              54b1b573…a080 ↗
+              01c6ae38…0ef4 ↗
             </a>
             <span>Chain check　✓ PASS</span>
-            <a href="https://github.com/miretti67/ledgerlatch/blob/main/src/test.rs">42/42 tests ↗</a>
+            <a
+              href="https://github.com/miretti67/ledgerlatch/blob/design/ledgerlatch-review/src/test.rs"
+            >
+              44/44 tests ↗
+            </a>
           </div>
         </section>
         <section class="faq">
@@ -333,9 +337,18 @@
             <details open>
               <summary>What counts as proof?</summary>
               <p>
-                The funder commits to a SHA-256 hash for each of 1–10 milestones. The worker submits a
-                matching hash. A match proves the hashes agree. It cannot judge quality or guarantee file
-                delivery.
+                The commitment is the hash of the agreed file’s hash. The worker reveals the inner hash.
+                Anyone can release that milestone once the contract verifies the match. A reveal proves
+                knowledge of a digest. Someone can share a digest without sending the file.
+                <a href="ui/#file-check">Check the file against the proof receipt ↗</a>
+              </p>
+            </details>
+            <details>
+              <summary>Who checks quality?</summary>
+              <p>
+                People do. Review a preview before funding. If you name an arbiter, either party can
+                dispute an open milestone up to its deadline. Once proof is accepted, the dispute window
+                closes.
               </p>
             </details>
             <details>
@@ -373,16 +386,20 @@
           <a href="./app/">Escrow app</a>
           <a href="./ui/">Verifier</a>
           <a href="https://github.com/miretti67/ledgerlatch">GitHub ↗</a>
-          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md">Judge guide ↗</a>
+          <a
+            href="https://github.com/miretti67/ledgerlatch/blob/design/ledgerlatch-review/JUDGE-GUIDE.md"
+          >
+            Judge guide ↗
+          </a>
           <a href="https://dorahacks.io/build/55919">DoraHacks ↗</a>
         </div>
         <div class="bottom">
           <span>Stellar testnet · No real funds</span>
           <a
             class="mono"
-            href="https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP"
+            href="https://stellar.expert/explorer/testnet/contract/CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6"
           >
-            Contract　 CAMJ7JMQ…DDBP ↗
+            Contract　 CAO7KF4M…2YF6 ↗
           </a>
         </div>
       </footer>

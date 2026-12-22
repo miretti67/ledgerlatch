@@ -75,7 +75,10 @@
                 Funder　 /　 New latch
               </div>
               <h2>Create escrow</h2>
-              <p>Choose a worker and agree on a proof hash for each milestone.</p>
+              <p>
+                Review a preview, then lock a portion against the worker’s public commitment.
+                <a href="../ui/#file-check">Prepare a commitment ↗</a>
+              </p>
               <label for="c-worker">Worker address</label>
               <input
                 id="c-worker"
@@ -144,8 +147,21 @@
               </div>
               <div id="text-wrap">
                 <label for="a-text" id="text-label">Deliverable text</label>
+                <div id="proof-file">
+                  <label>
+                    Choose a file instead of text
+                    <input type="file" id="a-file" />
+                  </label>
+                  <small>
+                    Revealing the hash enables payout immediately. Send the file separately. Clear the
+                    file to use text.
+                  </small>
+                </div>
                 <textarea id="a-text" rows="3" placeholder="Enter the exact agreed text"></textarea>
-                <small>Only the SHA-256 hash leaves your browser.</small>
+                <small>
+                  Only the digest leaves your browser. Never use an unrevealed proof as a checkpoint or
+                  evidence.
+                </small>
               </div>
               <div id="share" hidden>
                 <label for="a-bps">
@@ -213,10 +229,10 @@
                 <i></i>
               </div>
               <a
-                href="https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP"
+                href="https://stellar.expert/explorer/testnet/contract/CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6"
                 class="mono"
               >
-                CAMJ7JMQ…DDBP ↗
+                CAO7KF4M…2YF6 ↗
               </a>
             </div>
             <div class="eyebrow">
@@ -249,16 +265,20 @@
           <a href="../app/">Escrow app</a>
           <a href="../ui/">Verifier</a>
           <a href="https://github.com/miretti67/ledgerlatch">GitHub ↗</a>
-          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md">Judge guide ↗</a>
+          <a
+            href="https://github.com/miretti67/ledgerlatch/blob/design/ledgerlatch-review/JUDGE-GUIDE.md"
+          >
+            Judge guide ↗
+          </a>
           <a href="https://dorahacks.io/build/55919">DoraHacks ↗</a>
         </div>
         <div class="bottom">
           <span>Stellar testnet · No real funds</span>
           <a
             class="mono"
-            href="https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP"
+            href="https://stellar.expert/explorer/testnet/contract/CAO7KF4MTL44P3GWHZJNMMKVMQXP7UJFEH5ZX7FGHH7VKEGD7DRG2YF6"
           >
-            Contract　 CAMJ7JMQ…DDBP ↗
+            Contract　 CAO7KF4M…2YF6 ↗
           </a>
         </div>
       </footer>

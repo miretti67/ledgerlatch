@@ -18,7 +18,7 @@
 <text x="332" y="640" font-size="34" font-weight="700" fill="#161A20">5</text>
 <text x="332" y="670" font-size="16" fill="#56616D">chained receipts</text>
 <line x1="540" y1="612" x2="540" y2="672" stroke="#D9DEE4"/>
-<text x="572" y="640" font-size="34" font-weight="700" fill="#161A20">42/42</text>
+<text x="572" y="640" font-size="34" font-weight="700" fill="#161A20">44/44</text>
 <text x="572" y="670" font-size="16" fill="#56616D">unit tests</text>
 </g>
 <text x="112" y="770" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19" fill="#56616D">Released 10 XLM to the worker - Refunded 5 XLM to the funder -</text>
@@ -55,6 +55,6 @@
 <text x="992" y="624" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#56616D">Latch C - 7000 bps worker</text>
 <line x1="932" y1="680" x2="1456" y2="680" stroke="#D9DEE4"/>
 <text x="932" y="716" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="16" fill="#56616D">Chain head</text>
-<text x="1456" y="716" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="17" fill="#161A20">54b1b573...a080</text>
-<text x="900" y="800" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="14" fill="#56616D">Contract CAMJ7JMQ...DDBP - Stellar Soroban - testnet</text>
+<text x="1456" y="716" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="17" fill="#161A20">01c6ae38...0ef4</text>
+<text x="900" y="800" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="14" fill="#56616D">Contract CAO7KF4M...2YF6 - Stellar Soroban - testnet</text>
 </svg>
