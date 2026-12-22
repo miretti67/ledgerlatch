@@ -74,7 +74,8 @@
                 },
                 {
                   "u64": "1700003600"
-                }
+                },
+                "void"
               ]
             }
           },
@@ -128,6 +129,7 @@
         }
       ]
     ],
+    [],
     []
   ],
   "ledger": {
@@ -263,10 +265,16 @@
                 "map": [
                   {
                     "key": {
-                      "symbol": "amount"
+                      "symbol": "arbiter"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "checkpoint_count"
                     },
                     "val": {
-                      "i128": "100000000"
+                      "u32": 1
                     }
                   },
                   {
@@ -279,14 +287,6 @@
                   },
                   {
                     "key": {
-                      "symbol": "deadline"
-                    },
-                    "val": {
-                      "u64": "1700003600"
-                    }
-                  },
-                  {
-                    "key": {
                       "symbol": "funder"
                     },
                     "val": {
@@ -295,20 +295,49 @@
                   },
                   {
                     "key": {
-                      "symbol": "proof_commitment"
-                    },
-                    "val": {
-                      "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
-                    }
-                  },
-                  {
-                    "key": {
-                      "symbol": "status"
+                      "symbol": "milestones"
                     },
                     "val": {
                       "vec": [
                         {
-                          "symbol": "Open"
+                          "map": [
+                            {
+                              "key": {
+                                "symbol": "amount"
+                              },
+                              "val": {
+                                "i128": "100000000"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "deadline"
+                              },
+                              "val": {
+                                "u64": "1700003600"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "proof_commitment"
+                              },
+                              "val": {
+                                "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "status"
+                              },
+                              "val": {
+                                "vec": [
+                                  {
+                                    "symbol": "Open"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -395,6 +424,12 @@
                   },
                   {
                     "key": {
+                      "symbol": "milestone_index"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
                       "symbol": "prev_hash"
                     },
                     "val": {
@@ -406,7 +441,7 @@
                       "symbol": "receipt_hash"
                     },
                     "val": {
-                      "bytes": "07fa5d2a10ad7d35dffdb167e1c09afb132e7e8fb2f63cfe6aea8ec41473e238"
+                      "bytes": "356d1c896e18bc460428489dca7b6b4ed92c4f8ba73b1b99d20ac563a80275b8"
                     }
                   },
                   {
@@ -416,6 +451,12 @@
                     "val": {
                       "u64": "1700000000"
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "worker_bps"
+                    },
+                    "val": "void"
                   }
                 ]
               }
@@ -449,7 +490,7 @@
                         ]
                       },
                       "val": {
-                        "bytes": "07fa5d2a10ad7d35dffdb167e1c09afb132e7e8fb2f63cfe6aea8ec41473e238"
+                        "bytes": "356d1c896e18bc460428489dca7b6b4ed92c4f8ba73b1b99d20ac563a80275b8"
                       }
                     },
                     {

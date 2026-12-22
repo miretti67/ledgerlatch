@@ -19,22 +19,33 @@
 </head>
 <body>
 <h1>LedgerLatch — receipt chain verifier</h1>
-<p>Milestone escrow on Stellar (Soroban) testnet. This page reads the
-contract state through Soroban RPC simulation (read-only, no wallet needed)
-and independently re-checks the append-only receipt chain:
-<code>receipt_hash = SHA-256(prev_hash ‖ latch_id_be64 ‖ kind_byte ‖ hash ‖ timestamp_be64)</code>,
-where kind_byte is 0 for a checkpoint and 1 for a proof. It also checks that
-every proof receipt matches its latch's committed deliverable hash.</p>
+<p>Milestone escrow on Stellar (Soroban) testnet: a funder locks payment per
+milestone against a proof-hash commitment; matching proof releases it,
+an expired milestone refunds, and an optional arbiter can split a disputed
+one. Every checkpoint, proof, dispute, and resolution is appended to a
+hash-chained receipt log.</p>
+<p><strong>Verify in 30 seconds:</strong> the recorded demo contract is
+prefilled below — click <strong>Fetch state &amp; verify chain</strong>.
+Expected: <em>“Chain integrity verified: 5 receipt(s)… latch A milestones
+Released/Released, latch B Refunded, latch C Resolved as advertised”</em>,
+head hash <code>54b1b573…a080</code>. This page reads contract state through
+Soroban RPC simulation (read-only, no wallet needed) and independently
+re-checks the chain:
+<code>receipt_hash = SHA-256(prev_hash ‖ latch_id_be64 ‖ kind_byte ‖ milestone_index_be32 ‖ worker_bps_be32 ‖ hash ‖ timestamp_be64)</code>,
+kind_byte 0=checkpoint, 1=proof, 2=dispute, 3=resolution, with
+<code>0xFFFFFFFF</code> for absent milestone/bps. It also checks that every
+proof receipt matches its milestone's committed deliverable hash and that
+resolution splits are within 0–10000 bps.</p>
 
 <label for="contract">Contract ID</label>
-<input id="contract" value="CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2">
+<input id="contract" value="CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP">
 <label for="rpc">Soroban RPC URL</label>
 <input id="rpc" value="https://soroban-testnet.stellar.org">
 <label for="source">Source account for simulation (any funded testnet account)</label>
 <input id="source" value="GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ">
 <button id="verify">Fetch state &amp; verify chain</button>
 <div id="out" aria-live="polite"></div>
-<p class="muted">Trust note: this page loads the pinned Stellar JS SDK (17.5.0) from jsDelivr and talks to the RPC URL above; a compromised CDN or RPC could lie to it. It never asks for a wallet or keys. Cross-check the contract on <a href="https://stellar.expert/explorer/testnet/contract/CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2">stellar.expert</a>.</p>
+<p class="muted">Trust note: this page loads the pinned Stellar JS SDK (17.5.0) from jsDelivr and talks to the RPC URL above; a compromised CDN or RPC could lie to it. It never asks for a wallet or keys. Cross-check the contract on <a href="https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP">stellar.expert</a>.</p>
 
 <script type="module">
 import * as StellarSdk from "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm";
@@ -44,8 +55,9 @@ const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart
 const normEnum = v => Array.isArray(v) ? v[0] : (v && typeof v === "object" && "tag" in v ? v.tag : v);
 // Everything interpolated into innerHTML below is RPC-supplied; escape it.
 const esc = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const DEMO_CONTRACT = "CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2";
+const DEMO_CONTRACT = "CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP";
 const MAX_ENTRIES = 10000; // refuse absurd counts instead of hanging the tab
+const KIND_BYTES = { Checkpoint: 0, Proof: 1, Dispute: 2, Resolution: 3 };
 const fmtAmount = raw => { // exact 7-decimal formatting via BigInt, no float loss
   const v = BigInt(raw), sign = v < 0n ? "-" : "", a = v < 0n ? -v : v;
   return `${sign}${a / 10000000n}.${String(a % 10000000n).padStart(7, "0")}`;
@@ -54,6 +66,8 @@ const fmtTime = ts => {
   const d = new Date(Number(ts) * 1000);
   return Number.isNaN(d.getTime()) ? `unix ${ts}` : d.toISOString();
 };
+// Option<T> via scValToNative: value, or null/undefined when None.
+const optVal = v => (v === null || v === undefined ? null : v);
 
 async function sha256Hex(buf) {
   const digest = await crypto.subtle.digest("SHA-256", buf);
@@ -113,26 +127,41 @@ $("verify").onclick = async () => {
       if (BigInt(r.index) !== BigInt(pos)) problems.push(`receipt at position ${pos} claims index ${r.index}`);
       if (BigInt(r.latch_id) >= latchCountBig) problems.push(`receipt ${pos}: latch_id ${r.latch_id} out of range`);
       const kind = normEnum(r.kind);
-      if (kind !== "Checkpoint" && kind !== "Proof")
+      if (!(kind in KIND_BYTES))
         problems.push(`receipt ${pos}: unknown kind ${JSON.stringify(kind)}`);
-      const kindByte = kind === "Proof" ? 1 : 0;
-      const preimage = new Uint8Array(32 + 8 + 1 + 32 + 8);
+      const milestoneIndex = optVal(r.milestone_index);
+      const workerBps = optVal(r.worker_bps);
+      if (kind === "Checkpoint" && milestoneIndex !== null)
+        problems.push(`receipt ${pos}: checkpoint carries a milestone index`);
+      if ((kind === "Proof" || kind === "Dispute" || kind === "Resolution") && milestoneIndex === null)
+        problems.push(`receipt ${pos}: ${kind} without a milestone index`);
+      if (kind === "Resolution" && (workerBps === null || workerBps < 0 || workerBps > 10000))
+        problems.push(`receipt ${pos}: resolution worker_bps ${workerBps} out of range`);
+      if (kind !== "Resolution" && workerBps !== null)
+        problems.push(`receipt ${pos}: non-resolution carries worker_bps`);
+      const preimage = new Uint8Array(32 + 8 + 1 + 4 + 4 + 32 + 8);
       preimage.set(new Uint8Array(r.prev_hash), 0);
-      new DataView(preimage.buffer).setBigUint64(32, BigInt(r.latch_id));
-      preimage[40] = kindByte;
-      preimage.set(new Uint8Array(r.hash), 41);
-      new DataView(preimage.buffer).setBigUint64(73, BigInt(r.timestamp));
+      const dv = new DataView(preimage.buffer);
+      dv.setBigUint64(32, BigInt(r.latch_id));
+      preimage[40] = KIND_BYTES[kind] ?? 0;
+      dv.setUint32(41, milestoneIndex === null ? 0xffffffff : Number(milestoneIndex));
+      dv.setUint32(45, workerBps === null ? 0xffffffff : Number(workerBps));
+      preimage.set(new Uint8Array(r.hash), 49);
+      dv.setBigUint64(81, BigInt(r.timestamp));
       const recomputed = await sha256Hex(preimage);
       const receiptHash = hex(r.receipt_hash);
       if (hex(r.prev_hash) !== prev) problems.push(`receipt ${r.index}: prev_hash does not link to previous receipt`);
       if (recomputed !== receiptHash) problems.push(`receipt ${r.index}: recomputed hash mismatch`);
-      if (kind === "Proof") {
+      if (kind === "Proof" && milestoneIndex !== null) {
         const latch = latches[Number(r.latch_id)];
-        if (!latch || hex(r.hash) !== hex(latch.proof_commitment))
-          problems.push(`receipt ${r.index}: proof hash != latch ${r.latch_id} commitment`);
+        const milestone = latch && latch.milestones[Number(milestoneIndex)];
+        if (!milestone || hex(r.hash) !== hex(milestone.proof_commitment))
+          problems.push(`receipt ${r.index}: proof hash != latch ${r.latch_id} milestone ${milestoneIndex} commitment`);
       }
       prev = receiptHash;
       rows.push(`<tr><td>${esc(r.index)}</td><td>${esc(r.latch_id)}</td><td>${esc(kind)}</td>
+        <td>${milestoneIndex === null ? "—" : esc(milestoneIndex)}</td>
+        <td>${workerBps === null ? "—" : esc(workerBps)}</td>
         <td><code>${hex(r.hash)}</code></td><td><code>${receiptHash}</code></td>
         <td>${esc(fmtTime(r.timestamp))}</td></tr>`);
     }
@@ -144,30 +173,47 @@ $("verify").onclick = async () => {
     // For the recorded demo contract, also assert the advertised outcome,
     // not just chain integrity.
     if (contractId === DEMO_CONTRACT) {
-      const st = i => latches[i] && normEnum(latches[i].status);
-      if (latchCount !== 2 || receiptCount !== 2)
-        problems.push(`demo contract: expected 2 latches / 2 receipts, got ${latchCount}/${receiptCount}`);
-      if (st(0) !== "Released") problems.push(`demo contract: latch 0 expected Released, got ${st(0)}`);
-      if (st(1) !== "Refunded") problems.push(`demo contract: latch 1 expected Refunded, got ${st(1)}`);
+      const mst = (li, mi) => latches[li] && latches[li].milestones[mi]
+        && normEnum(latches[li].milestones[mi].status);
+      if (latchCount !== 3 || receiptCount !== 5)
+        problems.push(`demo contract: expected 3 latches / 5 receipts, got ${latchCount}/${receiptCount}`);
+      if (mst(0, 0) !== "Released" || mst(0, 1) !== "Released")
+        problems.push(`demo contract: latch A milestones expected Released/Released, got ${mst(0, 0)}/${mst(0, 1)}`);
+      if (mst(1, 0) !== "Refunded") problems.push(`demo contract: latch B expected Refunded, got ${mst(1, 0)}`);
+      if (mst(2, 0) !== "Resolved") problems.push(`demo contract: latch C expected Resolved, got ${mst(2, 0)}`);
+      const DEMO_HEAD = "54b1b5730a3147502e03a469aec7e64b95094d5dcff67e810e4aa254deeea080";
+      if (head !== DEMO_HEAD) problems.push(`demo contract: head ${head} != advertised ${DEMO_HEAD}`);
     }
 
-    const latchRows = latches.map((l, i) => l ? `<tr><td>${i}</td><td>${esc(normEnum(l.status))}</td>
-      <td>${esc(fmtAmount(l.amount))} (raw ${esc(l.amount)}, 7-decimal token assumed)</td>
-      <td><code>${esc(l.funder)}</code></td><td><code>${esc(l.worker)}</code></td>
-      <td><code>${esc(hex(l.proof_commitment))}</code></td>
-      <td>${esc(fmtTime(l.deadline))}</td></tr>` : `<tr><td>${i}</td><td colspan="6">missing/archived</td></tr>`).join("");
+    const latchRows = latches.map((l, i) => {
+      if (!l) return `<tr><td>${i}</td><td colspan="5">missing/archived</td></tr>`;
+      const total = l.milestones.reduce((acc, m) => acc + BigInt(m.amount), 0n);
+      const arbiter = optVal(l.arbiter);
+      return `<tr><td>${i}</td>
+        <td>${esc(fmtAmount(total))} (raw ${esc(total)}, 7-decimal token assumed)</td>
+        <td><code>${esc(l.funder)}</code></td><td><code>${esc(l.worker)}</code></td>
+        <td>${arbiter === null ? "none" : `<code>${esc(arbiter)}</code>`}</td>
+        <td>${esc(l.checkpoint_count)}</td></tr>`;
+    }).join("");
+    const milestoneRows = latches.flatMap((l, i) => !l ? [] : l.milestones.map((m, mi) =>
+      `<tr><td>${i}</td><td>${mi}</td><td>${esc(normEnum(m.status))}</td>
+       <td>${esc(fmtAmount(m.amount))} (raw ${esc(m.amount)})</td>
+       <td><code>${esc(hex(m.proof_commitment))}</code></td>
+       <td>${esc(fmtTime(m.deadline))}</td></tr>`)).join("");
 
     out.innerHTML = `
       <div class="${problems.length ? "bad" : "ok"}">
         ${problems.length
           ? "<strong>Verification FAILED:</strong><ul>" + problems.map(p => `<li>${esc(p)}</li>`).join("") + "</ul>"
-          : `<strong>Chain integrity verified:</strong> ${receiptCount} receipt(s), every link and hash recomputes, head matches${contractId === DEMO_CONTRACT ? ", and latch 0 Released / latch 1 Refunded as advertised" : ""}.`}
+          : `<strong>Chain integrity verified:</strong> ${receiptCount} receipt(s), every link and hash recomputes, head matches${contractId === DEMO_CONTRACT ? ", and latch A milestones Released/Released, latch B Refunded, latch C Resolved as advertised" : ""}.`}
         <br>Head hash: <code>${esc(head)}</code>
       </div>
       <h2>Latches (${latchCount})</h2>
-      <table><caption>Latches</caption><tr><th scope="col">id</th><th scope="col">status</th><th scope="col">amount</th><th scope="col">funder</th><th scope="col">worker</th><th scope="col">proof commitment</th><th scope="col">deadline</th></tr>${latchRows}</table>
+      <table><caption>Latches</caption><tr><th scope="col">id</th><th scope="col">total amount</th><th scope="col">funder</th><th scope="col">worker</th><th scope="col">arbiter</th><th scope="col">checkpoints</th></tr>${latchRows}</table>
+      <h2>Milestones</h2>
+      <table><caption>Milestones</caption><tr><th scope="col">latch</th><th scope="col">#</th><th scope="col">status</th><th scope="col">amount</th><th scope="col">proof commitment</th><th scope="col">deadline</th></tr>${milestoneRows}</table>
       <h2>Receipt chain (${receiptCount})</h2>
-      <table><caption>Receipt chain</caption><tr><th scope="col">#</th><th scope="col">latch</th><th scope="col">kind</th><th scope="col">submitted hash</th><th scope="col">receipt hash</th><th scope="col">time</th></tr>${rows.join("")}</table>`;
+      <table><caption>Receipt chain</caption><tr><th scope="col">#</th><th scope="col">latch</th><th scope="col">kind</th><th scope="col">milestone</th><th scope="col">worker bps</th><th scope="col">submitted hash</th><th scope="col">receipt hash</th><th scope="col">time</th></tr>${rows.join("")}</table>`;
   } catch (e) {
     out.innerHTML = `<div class="bad"><strong>Error (nothing verified):</strong> ${esc(e.message)}</div>`;
   } finally {

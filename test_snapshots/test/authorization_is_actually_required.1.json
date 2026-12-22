@@ -76,7 +76,8 @@
                 },
                 {
                   "u64": "1700003600"
-                }
+                },
+                "void"
               ]
             }
           },
@@ -222,10 +223,16 @@
                 "map": [
                   {
                     "key": {
-                      "symbol": "amount"
+                      "symbol": "arbiter"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "checkpoint_count"
                     },
                     "val": {
-                      "i128": "100000000"
+                      "u32": 0
                     }
                   },
                   {
@@ -238,14 +245,6 @@
                   },
                   {
                     "key": {
-                      "symbol": "deadline"
-                    },
-                    "val": {
-                      "u64": "1700003600"
-                    }
-                  },
-                  {
-                    "key": {
                       "symbol": "funder"
                     },
                     "val": {
@@ -254,20 +253,49 @@
                   },
                   {
                     "key": {
-                      "symbol": "proof_commitment"
-                    },
-                    "val": {
-                      "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
-                    }
-                  },
-                  {
-                    "key": {
-                      "symbol": "status"
+                      "symbol": "milestones"
                     },
                     "val": {
                       "vec": [
                         {
-                          "symbol": "Open"
+                          "map": [
+                            {
+                              "key": {
+                                "symbol": "amount"
+                              },
+                              "val": {
+                                "i128": "100000000"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "deadline"
+                              },
+                              "val": {
+                                "u64": "1700003600"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "proof_commitment"
+                              },
+                              "val": {
+                                "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "status"
+                              },
+                              "val": {
+                                "vec": [
+                                  {
+                                    "symbol": "Open"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
                         }
                       ]
                     }

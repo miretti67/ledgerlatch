@@ -122,3 +122,86 @@ summary updated to the real coverage; Run-it uses
 `requirements.txt` and recorded `demo-output.json` listed in Architecture.
 No hosted verifier URL invented (none exists) — instructions serve `ui/`
 locally with the contract ID prefilled.
+
+# v2 feature rounds — 22 Dec 2026 (rounds 6–8)
+
+Goal: judge-facing quality beyond the v1 polish — real milestones and an
+arbiter path, without breaking the live demo. Unlike rounds 1–5 this
+**did redeploy**: new testnet contract
+`CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP`, full demo
+lifecycle rerun live (partial milestone release, refund, 70/30 dispute
+split; 5 receipts, head `54b1b573…a080`). Tests **19 → 38**, all passing.
+Stellar CLI 30.1.0 (official release tarball) installed to `~/.local/bin`
+to build the WASM (`soroban-sdk` 30 refuses plain `cargo build`).
+
+## Round 6 — design review (before writing v2)
+
+Proposed design sent to Codex; accepted points, all implemented:
+
+1. **Dispute timing rule made explicit** (Codex: as drafted, a late dispute
+   could freeze a due refund / earned funds indefinitely). Final rule:
+   disputes only on *Open* milestones, up to the deadline inclusive.
+   Proven milestones cannot be disputed (hash matched the agreed
+   deliverable); expired ones cannot either (refund path governs).
+2. **Identity rules**: reject `funder == worker`; arbiter must differ from
+   both parties (nobody judges their own dispute); distinct `NoArbiter` /
+   `NotParty` / `NotArbiter` errors.
+3. **Partial-settlement invariants**: release pays exactly the sum of
+   Proven milestones, refund exactly the sum of expired Open ones; success
+   if at least one milestone is eligible, error otherwise; amount paid is
+   returned and emitted with the settled milestone indices.
+4. **Resolution math**: `floor(amount·bps/10000)` via quotient/remainder
+   (checked), so huge amounts don't overflow; funder gets the remainder;
+   parts always sum to the milestone amount.
+5. **Receipt binding**: `milestone_index` and `worker_bps` are fields on
+   the receipt *and* inside the hash preimage (`0xFFFFFFFF` sentinel when
+   absent), so a dispute split cannot be rewritten; verifier reconstructs
+   every preimage. Kinds: Checkpoint 0, Proof 1, Dispute 2, Resolution 3.
+6. **Checkpoint rule**: latch-wide, allowed while any milestone is open
+   and unexpired, cap 64/latch, no cooldown.
+7. **TTL**: `bump_latch`/`bump_receipt` permissionless; documented that a
+   latch bump alone doesn't keep receipts alive and entries can expire
+   independently.
+8. **Balance-delta funding check** on create (fee-on-transfer rejected,
+   whole tx reverts). Payout-side fee check deliberately not added: it
+   could lock funds in a token that only fees outgoing transfers;
+   documented as unsupported instead.
+9. **Events/errors**: `Created` carries worker/token/total/count/has-arbiter
+   (no `Option<Address>` in event payloads); settlement events carry
+   indices; dispute events carry hashes, bps, both amounts; distinct error
+   variants for each new failure mode (existing 1–10 meanings kept).
+10. Test list from Codex adopted (see Round 7 additions).
+
+## Round 7 — implementation review (tests 35 → 38)
+
+Codex found no critical state-machine/payout bug, auth ordering clean,
+Soroban storage/Option/tuple/event shapes sound. Applied:
+
+1. Checkpoint error priority: eligibility (`AlreadyFinal`/`NoOpenMilestone`/
+   `DeadlinePassed`) now checked before `CheckpointCapReached`, so status
+   errors don't depend on checkpoint history.
+2. New test `mixed_disputed_expired_and_proven_milestones_settle_independently`
+   (refund/release/resolve each touch only their eligible milestone).
+3. New test `tiny_amount_split_rounds_down_to_zero_worker_share`
+   (3 units @ 3333 bps → (0, 3)).
+4. New test `dispute_and_resolve_require_auth` (auths unmocked).
+
+Not added: malicious-token reentrancy tests (standard-token assumption is
+documented; balance-delta check + CEI ordering are the mitigations).
+
+## Round 8 — README / UI / demo review (after live redeploy)
+
+Codex: README claims all backed, no stale v1 text, interface table matches,
+cross-file contract ID/head/counts consistent; UI preimage offsets correct,
+escaping complete. Applied:
+
+1. UI demo assertion now also compares the head against the advertised
+   `54b1b573…a080`, not just counts/statuses.
+2. Demo latch-B deadline widened 75s → 90s for rerun robustness on a slow
+   testnet (recorded run used 75s; code change only).
+
+Verified independently of Codex: `cargo test` 38/38; `stellar contract
+build`; demo lifecycle live on testnet (tx hashes in README /
+`demo-output.json`); live receipt chain recomputed from RPC state with the
+UI's preimage formula — all 5 links + head match; UI JS `node --check`;
+demo overwrite guard still refuses to clobber the recorded output.

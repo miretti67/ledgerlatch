@@ -74,7 +74,8 @@
                 },
                 {
                   "u64": "1700003600"
-                }
+                },
+                "void"
               ]
             }
           },
@@ -224,10 +225,16 @@
                 "map": [
                   {
                     "key": {
-                      "symbol": "amount"
+                      "symbol": "arbiter"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "checkpoint_count"
                     },
                     "val": {
-                      "i128": "100000000"
+                      "u32": 0
                     }
                   },
                   {
@@ -240,14 +247,6 @@
                   },
                   {
                     "key": {
-                      "symbol": "deadline"
-                    },
-                    "val": {
-                      "u64": "1700003600"
-                    }
-                  },
-                  {
-                    "key": {
                       "symbol": "funder"
                     },
                     "val": {
@@ -256,20 +255,49 @@
                   },
                   {
                     "key": {
-                      "symbol": "proof_commitment"
-                    },
-                    "val": {
-                      "bytes": "3372e57e0c35ad58cf8a376691b92e6cacce205470fccb9c9cac86fce9a52949"
-                    }
-                  },
-                  {
-                    "key": {
-                      "symbol": "status"
+                      "symbol": "milestones"
                     },
                     "val": {
                       "vec": [
                         {
-                          "symbol": "Refunded"
+                          "map": [
+                            {
+                              "key": {
+                                "symbol": "amount"
+                              },
+                              "val": {
+                                "i128": "100000000"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "deadline"
+                              },
+                              "val": {
+                                "u64": "1700003600"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "proof_commitment"
+                              },
+                              "val": {
+                                "bytes": "3372e57e0c35ad58cf8a376691b92e6cacce205470fccb9c9cac86fce9a52949"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "status"
+                              },
+                              "val": {
+                                "vec": [
+                                  {
+                                    "symbol": "Refunded"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
                         }
                       ]
                     }

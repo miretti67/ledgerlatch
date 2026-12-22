@@ -74,7 +74,8 @@
                 },
                 {
                   "u64": "1700003600"
-                }
+                },
+                "void"
               ]
             }
           },
@@ -112,6 +113,31 @@
           "function": {
             "contract_fn": {
               "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM",
+              "function_name": "submit_checkpoint",
+              "args": [
+                {
+                  "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4"
+                },
+                {
+                  "u64": "0"
+                },
+                {
+                  "bytes": "32e4caaf6344aea2380a7f150312f351897e2dc23de446b4e9c418298d1cbc97"
+                }
+              ]
+            }
+          },
+          "sub_invocations": []
+        }
+      ]
+    ],
+    [
+      [
+        "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4",
+        {
+          "function": {
+            "contract_fn": {
+              "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM",
               "function_name": "submit_proof",
               "args": [
                 {
@@ -119,6 +145,9 @@
                 },
                 {
                   "u64": "0"
+                },
+                {
+                  "u32": 0
                 },
                 {
                   "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
@@ -229,6 +258,26 @@
           "data": {
             "contract_data": {
               "ext": "v0",
+              "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFCT4",
+              "key": {
+                "ledger_key_nonce": {
+                  "nonce": "4270020994084947596"
+                }
+              },
+              "durability": "temporary",
+              "val": "void"
+            }
+          },
+          "ext": "v0"
+        },
+        "live_until": 6311999
+      },
+      {
+        "entry": {
+          "last_modified_ledger_seq": 0,
+          "data": {
+            "contract_data": {
+              "ext": "v0",
               "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
               "key": {
                 "ledger_key_nonce": {
@@ -265,10 +314,16 @@
                 "map": [
                   {
                     "key": {
-                      "symbol": "amount"
+                      "symbol": "arbiter"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "checkpoint_count"
                     },
                     "val": {
-                      "i128": "100000000"
+                      "u32": 1
                     }
                   },
                   {
@@ -281,14 +336,6 @@
                   },
                   {
                     "key": {
-                      "symbol": "deadline"
-                    },
-                    "val": {
-                      "u64": "1700003600"
-                    }
-                  },
-                  {
-                    "key": {
                       "symbol": "funder"
                     },
                     "val": {
@@ -297,20 +344,49 @@
                   },
                   {
                     "key": {
-                      "symbol": "proof_commitment"
-                    },
-                    "val": {
-                      "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
-                    }
-                  },
-                  {
-                    "key": {
-                      "symbol": "status"
+                      "symbol": "milestones"
                     },
                     "val": {
                       "vec": [
                         {
-                          "symbol": "Released"
+                          "map": [
+                            {
+                              "key": {
+                                "symbol": "amount"
+                              },
+                              "val": {
+                                "i128": "100000000"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "deadline"
+                              },
+                              "val": {
+                                "u64": "1700003600"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "proof_commitment"
+                              },
+                              "val": {
+                                "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "status"
+                              },
+                              "val": {
+                                "vec": [
+                                  {
+                                    "symbol": "Released"
+                                  }
+                                ]
+                              }
+                            }
+                          ]
                         }
                       ]
                     }
@@ -364,7 +440,7 @@
                       "symbol": "hash"
                     },
                     "val": {
-                      "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                      "bytes": "32e4caaf6344aea2380a7f150312f351897e2dc23de446b4e9c418298d1cbc97"
                     }
                   },
                   {
@@ -373,6 +449,106 @@
                     },
                     "val": {
                       "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "kind"
+                    },
+                    "val": {
+                      "vec": [
+                        {
+                          "symbol": "Checkpoint"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "latch_id"
+                    },
+                    "val": {
+                      "u64": "0"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "milestone_index"
+                    },
+                    "val": "void"
+                  },
+                  {
+                    "key": {
+                      "symbol": "prev_hash"
+                    },
+                    "val": {
+                      "bytes": "0000000000000000000000000000000000000000000000000000000000000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "receipt_hash"
+                    },
+                    "val": {
+                      "bytes": "356d1c896e18bc460428489dca7b6b4ed92c4f8ba73b1b99d20ac563a80275b8"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "timestamp"
+                    },
+                    "val": {
+                      "u64": "1700000000"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "worker_bps"
+                    },
+                    "val": "void"
+                  }
+                ]
+              }
+            }
+          },
+          "ext": "v0"
+        },
+        "live_until": 518400
+      },
+      {
+        "entry": {
+          "last_modified_ledger_seq": 0,
+          "data": {
+            "contract_data": {
+              "ext": "v0",
+              "contract": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM",
+              "key": {
+                "vec": [
+                  {
+                    "symbol": "Receipt"
+                  },
+                  {
+                    "u64": "1"
+                  }
+                ]
+              },
+              "durability": "persistent",
+              "val": {
+                "map": [
+                  {
+                    "key": {
+                      "symbol": "hash"
+                    },
+                    "val": {
+                      "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "index"
+                    },
+                    "val": {
+                      "u64": "1"
                     }
                   },
                   {
@@ -397,10 +573,18 @@
                   },
                   {
                     "key": {
+                      "symbol": "milestone_index"
+                    },
+                    "val": {
+                      "u32": 0
+                    }
+                  },
+                  {
+                    "key": {
                       "symbol": "prev_hash"
                     },
                     "val": {
-                      "bytes": "0000000000000000000000000000000000000000000000000000000000000000"
+                      "bytes": "356d1c896e18bc460428489dca7b6b4ed92c4f8ba73b1b99d20ac563a80275b8"
                     }
                   },
                   {
@@ -408,7 +592,7 @@
                       "symbol": "receipt_hash"
                     },
                     "val": {
-                      "bytes": "8eab9f6763b9b40ad08e6976b803b0cd7bfb2e5f19aea598715a081b0b24349a"
+                      "bytes": "f1fe68176f5b8f48b5c17e869c861d28f217de397f1fa01083726cbdc1919871"
                     }
                   },
                   {
@@ -418,6 +602,12 @@
                     "val": {
                       "u64": "1700000000"
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "worker_bps"
+                    },
+                    "val": "void"
                   }
                 ]
               }
@@ -451,7 +641,7 @@
                         ]
                       },
                       "val": {
-                        "bytes": "8eab9f6763b9b40ad08e6976b803b0cd7bfb2e5f19aea598715a081b0b24349a"
+                        "bytes": "f1fe68176f5b8f48b5c17e869c861d28f217de397f1fa01083726cbdc1919871"
                       }
                     },
                     {
@@ -475,7 +665,7 @@
                         ]
                       },
                       "val": {
-                        "u64": "1"
+                        "u64": "2"
                       }
                     }
                   ]
@@ -815,6 +1005,18 @@
                   },
                   "val": {
                     "i128": "100000000"
+                  }
+                },
+                {
+                  "key": {
+                    "symbol": "milestone_indices"
+                  },
+                  "val": {
+                    "vec": [
+                      {
+                        "u32": 0
+                      }
+                    ]
                   }
                 },
                 {

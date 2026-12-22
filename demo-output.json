@@ -1,65 +1,120 @@
 {
   "network": "stellar-testnet",
-  "contract_id": "CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2",
+  "contract_id": "CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP",
   "funder": "GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ",
   "worker": "GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676",
+  "arbiter": "GAY3TULFZ22FSS375VMM3JU6YQVG2NVS77EP4W6TCUV5QB7P7752ZETO",
   "xlm_sac": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
   "transactions": {
     "upload_wasm": {
-      "tx_hash": "ed45c2262f0980b06383cc46ac9b5f514063d0375a0c6dce65cf12e99839d56a",
-      "result": "14f5e83aaa1b5979c5174dc3fa76e2b32ea9d5a512ef898e05de0f077bb8652d"
+      "tx_hash": "8d226fe108a59286ca0de8da982087103ca878e5e8df4c0c78bba993b567db81",
+      "result": "9e366ca909664cb9792fb656e1b4a28f125e2549a2bad6f87461ac286ff2728b"
     },
     "deploy": {
-      "tx_hash": "e03620f7bbdf32683c5713c4e48b06edb7317ba94eca58017c98f54aec671098",
-      "result": "CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2"
+      "tx_hash": "237fbba02bc818cd5df5fe92ee2b64b52e460ca4d4901fe1ae7a752b652eccbb",
+      "result": "CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP"
     },
     "create_a": {
-      "tx_hash": "58485b4ba77b2abac908f6b6d3489fd898c948294c56eb1b5bbad06882a3f7f6",
+      "tx_hash": "fb3247a0822d88f14b14ae1fc0d757dc5b1fd916913961c7751a057b1fa67412",
       "result": "0"
     },
     "create_b": {
-      "tx_hash": "0d70a874eb411b570cfbca14b9271b8bdc21c8f72839cbfb8fe7968900f5be9a",
+      "tx_hash": "a069ecaa87181571f0f1a5a5ecb2878b3a95273dca23c875a8124f076e1fb4b5",
       "result": "1"
     },
+    "create_c": {
+      "tx_hash": "0c8ccaf5bee88ca59d657635c25f0dcd3006dbe93688a64fceb954c62879889d",
+      "result": "2"
+    },
     "checkpoint_a": {
-      "tx_hash": "a5507d72103bb0e579b0ff66cd2bf04b995e2ba6edbdea3437429b306ff593ee",
-      "result": "c21dc31cf203f88a49450c1c8a0c6a27d802eff780a85c076fd52fe4093e4bc8"
+      "tx_hash": "3299a56dd8e987719fb6274abe59a82f5a9573ff0115365774d518cf27703714",
+      "result": "615c2f13ae2b935204c5cd1172641e585ccc2ce563dc337d2f8b6036815978b0"
     },
-    "proof_a": {
-      "tx_hash": "8d52a79963910d6637bd823d3201b42563fd74d66d77c751124d2b7eca9bda3a",
-      "result": "47ea6448a62ae32a29b84abdad490c88bdeefc9c2eba60cfbf5189fea6aafdbd"
+    "proof_a0": {
+      "tx_hash": "42a2701d5258b2bbf6e558275943dfac67dc5f05a3f26cd4a6463408373a5d07",
+      "result": "20a2eb328893db18e6adeca49515e0f868f376ea00252fd1a1a94d0a1f3bbdbe"
     },
-    "release_a": {
-      "tx_hash": "33e58ec87625843d0669fe37319acf7660ed0b1fc8b67b012e0b2a2029b5c545",
-      "result": "None"
+    "release_a_partial": {
+      "tx_hash": "585ca4b09c03dff74ee93131dcbddeaaa43209c69b0f539d238ee6cbb5814332",
+      "result": "60000000"
+    },
+    "proof_a1": {
+      "tx_hash": "435d66d193b945fda4dba39ae5632900c02b66a75c04a952a9f4d87142f8ab75",
+      "result": "91a780e2c9e2864d34939024e1a0dca87fada02de0a459095c6eeb8a955f5825"
+    },
+    "release_a_final": {
+      "tx_hash": "5c2394bfb1fff657eb0c2ea0f8a0c67748f952d61e34b56808c5ecad2bbc2b33",
+      "result": "40000000"
+    },
+    "dispute_c": {
+      "tx_hash": "42c4b7856da51c6c3f5926ecbea220514f72f3869cf902543ee6c29a5bec7a81",
+      "result": "0ec2840c93d14986f47039d13b0ad2de2534b69b18af2270a64d74745b8e7e98"
+    },
+    "resolve_c": {
+      "tx_hash": "4f63d0f2bf23e32e89eb3d629088692c553017195b1947afb0eab5e3b9d5aebe",
+      "result": "[21000000, 9000000]"
     },
     "refund_b": {
-      "tx_hash": "3cf574d7f56fff0176b494a66d073fe5e396912b85393d55a8db61bff95a3c9e",
-      "result": "None"
+      "tx_hash": "ea362765fdcd3f64fad0d84e6aa5fa8ffca17bd16a91407850e7944d8b3ea7a2",
+      "result": "50000000"
     }
   },
   "final_state": {
     "latch_a": {
-      "amount": 100000000,
-      "created_at": 1797915877,
-      "deadline": 1797919472,
+      "arbiter": null,
+      "checkpoint_count": 1,
+      "created_at": 1797919477,
       "funder": "GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ",
-      "proof_commitment": "f29c7d88b5ebd933247a87254ce5673d0fe7120882a18a349cff6cfe7941643d",
-      "status": "Released",
+      "milestones": [
+        {
+          "amount": 60000000,
+          "deadline": 1797923072,
+          "proof_commitment": "ec99d8cfaff632d81524b7aded540ff86f07fe04f2754da01fa3c98ac0c29910",
+          "status": "Released"
+        },
+        {
+          "amount": 40000000,
+          "deadline": 1797926672,
+          "proof_commitment": "59b349c5c47f7f62053144256765175df7aaf353c82058724179f375bb45b741",
+          "status": "Released"
+        }
+      ],
       "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
       "worker": "GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676"
     },
     "latch_b": {
-      "amount": 50000000,
-      "created_at": 1797915882,
-      "deadline": 1797915947,
+      "arbiter": null,
+      "checkpoint_count": 0,
+      "created_at": 1797919482,
       "funder": "GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ",
-      "proof_commitment": "de2a78b0a5c9568375b5dfe077b17cf789bdf408fcc8f7ce055d38504b1631f1",
-      "status": "Refunded",
+      "milestones": [
+        {
+          "amount": 50000000,
+          "deadline": 1797919552,
+          "proof_commitment": "de2a78b0a5c9568375b5dfe077b17cf789bdf408fcc8f7ce055d38504b1631f1",
+          "status": "Refunded"
+        }
+      ],
       "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
       "worker": "GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676"
     },
-    "receipt_count": 2,
-    "head_hash": "47ea6448a62ae32a29b84abdad490c88bdeefc9c2eba60cfbf5189fea6aafdbd"
+    "latch_c": {
+      "arbiter": "GAY3TULFZ22FSS375VMM3JU6YQVG2NVS77EP4W6TCUV5QB7P7752ZETO",
+      "checkpoint_count": 0,
+      "created_at": 1797919487,
+      "funder": "GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ",
+      "milestones": [
+        {
+          "amount": 30000000,
+          "deadline": 1797923082,
+          "proof_commitment": "0097b7da881e780e8e33f7b7f3944cd0628b9c974e2d45ee3cdf87c21d3b7f4f",
+          "status": "Resolved"
+        }
+      ],
+      "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "worker": "GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676"
+    },
+    "receipt_count": 5,
+    "head_hash": "54b1b5730a3147502e03a469aec7e64b95094d5dcff67e810e4aa254deeea080"
   }
 }

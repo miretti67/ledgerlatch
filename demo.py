@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """LedgerLatch end-to-end demo on Stellar TESTNET (no real funds).
 
-Flow: friendbot-fund a funder and a worker -> upload + deploy the contract ->
-latch A: create (10 XLM) -> checkpoint -> proof -> release to worker;
-latch B: create (5 XLM, 75s deadline) -> expires unproven -> refund to funder.
+Flow: friendbot-fund a funder, worker, and arbiter -> upload + deploy the
+contract, then three latches exercising every settlement path:
+  A (milestones): 6 + 4 XLM, checkpoint -> prove milestone 0 -> partial
+     release -> prove milestone 1 -> release the rest;
+  B (refund): 5 XLM, 90s deadline, expires unproven -> refund to funder;
+  C (dispute): 3 XLM with an arbiter, funder raises a dispute -> arbiter
+     resolves a 70/30 split between worker and funder.
 Prints every transaction hash and writes demo-output.json.
 
 Requires: pip install -r requirements.txt, and the wasm built with
@@ -48,25 +52,41 @@ def sha(text: str) -> bytes:
 
 
 def load_or_create_keys():
+    """Funder/worker/arbiter testnet keypairs, persisted owner-only.
+
+    Older keys files (pre-arbiter) gain an arbiter entry in place; existing
+    secrets are preserved and never printed.
+    """
     if os.path.exists(KEYS_PATH):
         # Testnet secrets, but keep them owner-only regardless of umask.
         os.chmod(KEYS_PATH, 0o600)
         try:
             with open(KEYS_PATH) as f:
                 data = json.load(f)
-            return Keypair.from_secret(data["funder"]), Keypair.from_secret(
-                data["worker"]
-            )
+            funder = Keypair.from_secret(data["funder"])
+            worker = Keypair.from_secret(data["worker"])
+            if "arbiter" in data:
+                return funder, worker, Keypair.from_secret(data["arbiter"])
         except (ValueError, KeyError) as e:
             raise RuntimeError(
                 f"{KEYS_PATH} exists but is not valid demo keys JSON "
                 f"({type(e).__name__}); fix or delete it and rerun"
             ) from None
-    funder, worker = Keypair.random(), Keypair.random()
+        arbiter = Keypair.random()
+        data["arbiter"] = arbiter.secret
+        fd = os.open(KEYS_PATH, os.O_WRONLY | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f)
+        return funder, worker, arbiter
+    funder, worker, arbiter = Keypair.random(), Keypair.random(), Keypair.random()
     fd = os.open(KEYS_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as f:
-        json.dump({"funder": funder.secret, "worker": worker.secret}, f)
-    return funder, worker
+        json.dump(
+            {"funder": funder.secret, "worker": worker.secret,
+             "arbiter": arbiter.secret},
+            f,
+        )
+    return funder, worker, arbiter
 
 
 def friendbot_fund(public_key: str):
@@ -133,21 +153,32 @@ def invoke(label, source, contract_id, fn, params):
     )
 
 
-def latch_to_json(latch) -> dict:
-    """Convert a scval.to_native latch dict to plain JSON-native values."""
-    if not isinstance(latch, dict):
-        return {"raw": str(latch)}
-    out = {}
-    for k, v in latch.items():
-        if isinstance(v, bytes):
-            out[k] = v.hex()
-        elif isinstance(v, list):  # enum, e.g. status == ["Released"]
-            out[k] = v[0] if v else None
-        elif hasattr(v, "address"):  # stellar_sdk Address
-            out[k] = v.address
-        else:
-            out[k] = v
-    return out
+def milestone_spec(amount: int, commitment: bytes, deadline: int):
+    """MilestoneSpec struct SCVal (map with symbol keys, sorted)."""
+    return scval.to_struct({
+        "amount": scval.to_int128(amount),
+        "deadline": scval.to_uint64(deadline),
+        "proof_commitment": scval.to_bytes(commitment),
+    })
+
+
+def to_jsonable(value):
+    """Convert scval.to_native output to plain JSON-native values.
+
+    Structs arrive as dicts, Vecs as lists, unit enums as ["Released"],
+    Option<Address> as an Address or None, BytesN as bytes.
+    """
+    if isinstance(value, dict):
+        return {k: to_jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        if len(value) == 1 and isinstance(value[0], str):
+            return value[0]  # unit enum, e.g. status == ["Released"]
+        return [to_jsonable(v) for v in value]
+    if isinstance(value, bytes):
+        return value.hex()
+    if hasattr(value, "address"):  # stellar_sdk Address
+        return value.address
+    return value
 
 
 def main():
@@ -163,15 +194,17 @@ def main():
             "Use --out <other-file> for a rerun, or --force to replace it."
         )
 
-    funder, worker = load_or_create_keys()
-    print(f"funder={funder.public_key}\nworker={worker.public_key}")
-    for kp in (funder, worker):
+    funder, worker, arbiter = load_or_create_keys()
+    print(f"funder={funder.public_key}\nworker={worker.public_key}\n"
+          f"arbiter={arbiter.public_key}")
+    for kp in (funder, worker, arbiter):
         try:
             server.load_account(kp.public_key)
         except AccountNotFoundException:
             friendbot_fund(kp.public_key)
     print(f"balances: funder={native_balance(funder.public_key)} XLM, "
-          f"worker={native_balance(worker.public_key)} XLM")
+          f"worker={native_balance(worker.public_key)} XLM, "
+          f"arbiter={native_balance(arbiter.public_key)} XLM")
 
     xlm_sac = Asset.native().contract_id(PASSPHRASE)
     print(f"native XLM SAC={xlm_sac}")
@@ -199,32 +232,67 @@ def main():
     print(f"contract={contract_id}")
 
     now = ledger_now()
-    commit_a = sha("ledgerlatch demo deliverable v1")
+    commit_a0 = sha("ledgerlatch demo milestone 0: draft deliverable v1")
+    commit_a1 = sha("ledgerlatch demo milestone 1: final deliverable v1")
     commit_b = sha("ledgerlatch demo deliverable that never arrives")
+    commit_c = sha("ledgerlatch demo disputed deliverable")
     checkpoint = sha("ledgerlatch demo checkpoint: draft ready")
+    evidence = sha("ledgerlatch demo dispute evidence: partial delivery")
+    ruling = sha("ledgerlatch demo ruling: 70 percent delivered")
 
+    # Latch A: two milestones, settled independently (partial release).
     latch_a = invoke(
-        "create_a", funder, contract_id, "create_latch",
+        "create_a", funder, contract_id, "create_milestone_latch",
         [scval.to_address(funder.public_key), scval.to_address(worker.public_key),
-         scval.to_address(xlm_sac), scval.to_int128(100_000_000),
-         scval.to_bytes(commit_a), scval.to_uint64(now + 3600)],
+         scval.to_address(xlm_sac),
+         scval.to_vec([
+             milestone_spec(60_000_000, commit_a0, now + 3600),
+             milestone_spec(40_000_000, commit_a1, now + 7200),
+         ]),
+         scval.to_void()],  # arbiter: None
     )
-    deadline_b = ledger_now() + 75  # right before create_b, not stale
+    # Latch B: single milestone, short deadline, will expire unproven.
+    deadline_b = ledger_now() + 90  # right before create_b, not stale
     latch_b = invoke(
         "create_b", funder, contract_id, "create_latch",
         [scval.to_address(funder.public_key), scval.to_address(worker.public_key),
          scval.to_address(xlm_sac), scval.to_int128(50_000_000),
-         scval.to_bytes(commit_b), scval.to_uint64(deadline_b)],
+         scval.to_bytes(commit_b), scval.to_uint64(deadline_b),
+         scval.to_void()],
+    )
+    # Latch C: single milestone with an arbiter, will be disputed + split.
+    latch_c = invoke(
+        "create_c", funder, contract_id, "create_latch",
+        [scval.to_address(funder.public_key), scval.to_address(worker.public_key),
+         scval.to_address(xlm_sac), scval.to_int128(30_000_000),
+         scval.to_bytes(commit_c), scval.to_uint64(ledger_now() + 3600),
+         scval.to_address(arbiter.public_key)],  # arbiter: Some(...)
     )
 
     invoke("checkpoint_a", worker, contract_id, "submit_checkpoint",
            [scval.to_address(worker.public_key), scval.to_uint64(latch_a),
             scval.to_bytes(checkpoint)])
-    invoke("proof_a", worker, contract_id, "submit_proof",
+    invoke("proof_a0", worker, contract_id, "submit_proof",
            [scval.to_address(worker.public_key), scval.to_uint64(latch_a),
-            scval.to_bytes(commit_a)])
-    invoke("release_a", funder, contract_id, "release", [scval.to_uint64(latch_a)])
-    print(f"worker balance after release: {native_balance(worker.public_key)} XLM")
+            scval.to_uint32(0), scval.to_bytes(commit_a0)])
+    invoke("release_a_partial", funder, contract_id, "release",
+           [scval.to_uint64(latch_a)])
+    print(f"worker balance after partial release: "
+          f"{native_balance(worker.public_key)} XLM")
+    invoke("proof_a1", worker, contract_id, "submit_proof",
+           [scval.to_address(worker.public_key), scval.to_uint64(latch_a),
+            scval.to_uint32(1), scval.to_bytes(commit_a1)])
+    invoke("release_a_final", funder, contract_id, "release",
+           [scval.to_uint64(latch_a)])
+
+    invoke("dispute_c", funder, contract_id, "raise_dispute",
+           [scval.to_address(funder.public_key), scval.to_uint64(latch_c),
+            scval.to_uint32(0), scval.to_bytes(evidence)])
+    invoke("resolve_c", arbiter, contract_id, "resolve_dispute",
+           [scval.to_address(arbiter.public_key), scval.to_uint64(latch_c),
+            scval.to_uint32(0), scval.to_uint32(7000), scval.to_bytes(ruling)])
+    print(f"worker balance after dispute split: "
+          f"{native_balance(worker.public_key)} XLM")
 
     # Wait on ledger time, not the local clock: refund opens only when the
     # ledger timestamp is strictly past the deadline.
@@ -254,8 +322,9 @@ def main():
         return scval.to_native(xdr.SCVal.from_xdr(sim.results[0].xdr))
 
     state = {
-        "latch_a": latch_to_json(view("get_latch", [scval.to_uint64(latch_a)])),
-        "latch_b": latch_to_json(view("get_latch", [scval.to_uint64(latch_b)])),
+        "latch_a": to_jsonable(view("get_latch", [scval.to_uint64(latch_a)])),
+        "latch_b": to_jsonable(view("get_latch", [scval.to_uint64(latch_b)])),
+        "latch_c": to_jsonable(view("get_latch", [scval.to_uint64(latch_c)])),
         "receipt_count": view("receipt_count", []),
         "head_hash": view("head_hash", []).hex(),
     }
@@ -266,6 +335,7 @@ def main():
         "contract_id": contract_id,
         "funder": funder.public_key,
         "worker": worker.public_key,
+        "arbiter": arbiter.public_key,
         "xlm_sac": xlm_sac,
         "transactions": results,
         "final_state": state,
