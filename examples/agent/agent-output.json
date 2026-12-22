@@ -1,0 +1,49 @@
+{
+  "network": "stellar-testnet",
+  "contract_id": "CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC",
+  "latch_id": 3,
+  "latch": {
+    "arbiter": null,
+    "checkpoint_count": 0,
+    "created_at": 1797946612,
+    "funder": "GDZBBNC765LJB5CFVP2MED2IZTL4XLHGYRD2J2PVLECIHREWELGGT2EH",
+    "milestones": [
+      {
+        "amount": 200000000,
+        "deadline": 1797950207,
+        "proof_commitment": "313112e0aa8d4f2315fbe5c25c5541fba821c8883ffccf3e69278268f1e40cb4",
+        "resolve_by": null,
+        "status": "Released"
+      }
+    ],
+    "terms_hash": "124f0b6fa3b0a9539521f919fe8967cb400389128eed4fdabe13b16aaa720b7e",
+    "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "worker": "GDY5ZN3EMIYTABJ3SLCIVKGASEHBMUWX2WDHWWB5I5JPQDUXJ4YU6YOY"
+  },
+  "receipt": {
+    "hash": "2abf3152beef1edcd2e8f5f50833ef9b92956dfd13737c47f6709397156af18a",
+    "index": 5,
+    "kind": "Proof",
+    "latch_id": 3,
+    "milestone_index": 0,
+    "prev_hash": "a8dedc16afb3a8d7c32b23a28f39b9efe60d4385fd75fcf8d3335c12240680e9",
+    "receipt_hash": "40eac454ff1654164e3aad5bc0338cff5a73d638409c8e943474f407cffc889b",
+    "timestamp": 1797946617,
+    "worker_bps": null
+  },
+  "proof_link": "https://miretti67.github.io/ledgerlatch/ui/?receipt=5",
+  "transactions": {
+    "lock": {
+      "tx_hash": "0b7da9321fd6893218d53c6329d61ffc2ba07ecc05f1c2d0de5b696521e28f28",
+      "result": "3"
+    },
+    "reveal": {
+      "tx_hash": "c03fa2184c76132026a420d9396ce201a169943d56886a8c65deebd3c28ec5b7",
+      "result": "40eac454ff1654164e3aad5bc0338cff5a73d638409c8e943474f407cffc889b"
+    },
+    "release": {
+      "tx_hash": "25f97efcc2be82f4acab3e346c938f31cd83fdcdb4379ad388730975b277751f",
+      "result": "200000000"
+    }
+  }
+}

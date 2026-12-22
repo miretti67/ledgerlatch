@@ -1,56 +1,75 @@
+![LedgerLatch — One job. One proof. One release.](docs/banner.png)
+
 # LedgerLatch
 
-[![CI](https://github.com/miretti67/ledgerlatch/actions/workflows/ci.yml/badge.svg)](https://github.com/miretti67/ledgerlatch/actions/workflows/ci.yml)
+[![CI](https://github.com/miretti67/ledgerlatch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/miretti67/ledgerlatch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Judges: start with [JUDGE-GUIDE.md](JUDGE-GUIDE.md)** — a 2-minute
-verification path (contract ID, expected verifier banner/head hash, test
-and demo commands, feature map vs the judging criteria).
+**Milestone escrow for agent jobs on Stellar testnet.** One payer, one worker, one job, one milestone, one proof link, one release.
 
-Milestone escrow for agent/human freelance work on Stellar, where payment
-release is tied to a **proof-hash receipt chain**. Built for Stellar Hacks:
-Full Orbit (testnet; no real funds).
+Stellar holds the payment under rules both parties can check. The worker
+reveals the agreed file digest. A match lets anyone trigger payment to the
+named worker. No approve button.
 
-**Verify the demo in 30 seconds:** serve the verifier
-(`python3 -m http.server -d ui 8080`, then open http://localhost:8080) —
-the deployed contract ID is prefilled — and click **Fetch state & verify
-chain**. Expected: *"Chain integrity verified: 5 receipt(s)… latch A
-milestones Released/Released, latch B Refunded, latch C Resolved as
-advertised"*, head hash `54b1b573…a080`. The contract is also on
-[stellar.expert](https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP),
-the recorded run (tx hashes + structured final state) is in
-`demo-output.json`, and `cargo test` runs **42 passing tests**.
+[Judge guide](JUDGE-GUIDE.md) · [Recorded agent job](examples/agent/agent-output.json) · [Testnet payout](https://stellar.expert/explorer/testnet/tx/25f97efcc2be82f4acab3e346c938f31cd83fdcdb4379ad388730975b277751f) · [Run the site locally](#host-the-verifier-github-pages-zero-build)
 
-The recorded demo exercises every settlement path live on testnet:
+**Try one real job.** Serve this checkout on localhost and open
+[/ui/?receipt=5](http://localhost:8080/ui/?receipt=5). A payer script
+[locked 20 test XLM](https://stellar.expert/explorer/testnet/tx/0b7da9321fd6893218d53c6329d61ffc2ba07ecc05f1c2d0de5b696521e28f28) for one CSV export. The worker
+[revealed its digest](https://stellar.expert/explorer/testnet/tx/c03fa2184c76132026a420d9396ce201a169943d56886a8c65deebd3c28ec5b7) and called
+[release](https://stellar.expert/explorer/testnet/tx/25f97efcc2be82f4acab3e346c938f31cd83fdcdb4379ad388730975b277751f). Compare the [exact CSV](examples/agent/export.csv)
+with the proof using **Check my file**. The transaction confirms payment.
+
+- **Mode A · Exact file.** A payer agent knows the expected bytes of a specific
+  export and can compute the commitment independently.
+- **Mode B · Preview first.** A client reviews a freelancer’s design preview
+  and locks a small installment against the worker’s public commitment.
+  The client trusts that it describes the file they saw.
+
+The app shows the XLM amount with approximate USD and local values. Naira
+is the default. CoinGecko receives a fixed currency list. The rate has a
+timestamp and the page labels saved quotes. Only XLM enters the transaction.
+Test XLM has no cash value.
+
+**What still needs trust.** A worker can know the digest without holding or
+sending the file. Send files separately. A successful reveal closes disputes
+immediately. It cannot judge the work, establish authorship or verify that a
+preview represents the file. Keep each commitment unique. Use test XLM only.
+
+## Recorded settlement paths
+
+The recorded testnet jobs cover these paths:
 **A** two milestones (6 + 4 XLM) — checkpoint → prove milestone 0 →
 partial release → prove milestone 1 → release the rest;
 **B** one milestone (5 XLM) expires unproven → refunded;
 **C** one milestone (3 XLM) with an arbiter — disputed → resolved 70/30.
+**D** one 20 XLM export with terms → proof #5 → release.
 
-## Problem
+## Why agents?
 
-Freelance/agent work paid in crypto usually means one side trusts the other:
-the worker delivers and hopes to be paid, or the funder pays upfront and
-hopes for delivery. Plain escrow helps, but release still depends on a
-custodian or on the funder clicking "approve" — and the history of what was
-delivered, and when, lives in chat logs that either side can edit.
+In an approval-based workflow such as [Trustless Work](https://docs.trustlesswork.com/trustless-work/introduction/technology-overview/roles-in-trustless-work), a reviewer can evaluate a milestone after submission. That makes
+sense for subjective work. For a fixed artifact with an agreed digest, a
+reviewer can become an unnecessary dependency. LedgerLatch makes that
+particular release condition machine-checkable and gives both sides the same
+public proof link. This is useful only when the parties accept separate file
+handoff and have a way to agree on the artifact in advance.
 
 ## How LedgerLatch works
 
 1. **Create a latch.** The funder locks a token amount in the Soroban
-   contract as 1–10 milestones, each with its own amount, SHA-256 hash of
-   the agreed deliverable (the *proof commitment*), and deadline — plus an
+   contract as 1–10 milestones, each with its own amount, hash of the agreed
+   file’s hash (the *proof commitment*), and deadline — plus an
    optional arbiter both parties agree on up front. Funding is verified by
    balance delta: if the contract's balance doesn't increase by exactly the
    latch total (fee-on-transfer token), creation reverts.
 2. **Work in the open.** The worker records progress checkpoint hashes
    (capped at 64 per latch). Every receipt — checkpoint, proof, dispute,
-   resolution — is appended to a single global, append-only chain:
+   resolution or timeout — is appended to a single global, append-only chain:
    `receipt_hash = SHA-256(prev_hash ‖ latch_id ‖ kind ‖ milestone ‖ worker_bps ‖ hash ‖ timestamp)`.
    Rewriting or reordering history, including a dispute split, breaks every
    later link.
-3. **Prove.** The worker submits a milestone's deliverable hash. If it
-   doesn't match that milestone's commitment, the contract rejects it and
+3. **Prove.** The worker reveals the file digest `h`. If `SHA-256(h)`
+   differs from that milestone's commitment, the contract rejects it and
    records nothing. If it matches, the proof is chained and the milestone
    becomes `Proven`.
 4. **Release.** Anyone can trigger payout of all proven milestones — the
@@ -63,14 +82,45 @@ delivered, and when, lives in chat logs that either side can edit.
 6. **Dispute (optional arbiter).** Either party can dispute an *open*
    milestone up to its deadline, freezing it; the arbiter then splits it by
    basis points (e.g. 7000 = 70% worker / 30% funder), with the split bound
-   into the receipt chain. A proven milestone cannot be disputed — the hash
-   matched the agreed deliverable — and an expired one cannot either, so a
-   dispute can never block a refund that has come due.
+   into the receipt chain. Only open milestones can enter dispute.
+   The referee has seven days from the dispute. At the cutoff the ruling
+   window closes and anyone can call `timeout_dispute` for a fixed 50/50
+   split. The payer gets any odd stroop. Someone must send a transaction.
+   A timeout receipt records the fallback. Tests move the ledger clock to
+   check the cutoff. The live demo used a timely ruling.
 
-Anyone can audit the whole history with the static verifier page
+**Optional terms.** The payer can pin SHA-256 of the exact terms bytes using
+`create_with_terms`. The digest is public on the latch. It records the payer’s
+choice and cannot establish worker consent. Keep the actual terms separately.
+
+Anyone can audit the linked proof and dispute history with the static verifier page
 (`ui/index.html`), which reads contract state via Soroban RPC simulation
 (read-only, no wallet) and recomputes every link of the chain in the
 browser.
+
+## What the reveal establishes
+
+1. **Preview.** The worker picks the exact file at `/ui/#file-check`. Compute
+   `h = SHA-256(file bytes)` locally, then `C = SHA-256(h)` over the **32 raw bytes**
+   of h. Only share the public C and a preview. Keep h private until reveal.
+2. **Lock a portion.** The buyer enters C at `/app/`. Direct contract clients
+   must pass C in `proof_commitment`. A contract cannot tell how a caller
+   derived arbitrary bytes. Never send h at creation or reuse it for a
+   checkpoint, evidence, or another milestone. Use a distinct file per milestone.
+3. **Reveal and send.** The authorized worker submits h before or at the
+   deadline and sends the file separately. The contract checks SHA-256(h) against
+   C. The proof receipt stores h. A successful reveal closes disputes and
+   makes payment releasable immediately. Someone still has to call `release`.
+4. **Verify.** The buyer checks the file locally against the submitted hash
+   on that milestone’s Proof receipt. The verifier separately rehashes each
+   reveal against C and checks the linked receipts. A matching file check
+   establishes byte equality with the revealed digest.
+
+A reveal demonstrates knowledge of h. The worker may know h without possessing
+the file or may have committed to unrelated bytes. It cannot establish delivery,
+preview correspondence, authorship or quality. People assess quality. A named
+arbiter can act only on a dispute opened while the milestone was still open
+and on time.
 
 ## Architecture
 
@@ -83,7 +133,7 @@ browser.
   worker, token, total, milestone count, has-arbiter), `checkpoint`,
   `proven`, `released`/`refunded` (amount + settled milestone indices),
   `dispute_raised`, `dispute_resolved` (bps + both amounts).
-- `src/test.rs` — 42 unit tests: create/lock (all stored fields),
+- `src/test.rs` — 49 unit tests: create/lock (all stored fields),
   prove→release, wrong-hash rejection, double-release rejection, refund
   after deadline, proven milestone cannot be refunded, receipt-chain
   linkage + independent hash recomputation, checkpoint doesn't unlock,
@@ -114,7 +164,11 @@ browser.
 - `demo-output.json` — recorded output of the demo run below: tx hashes
   and structured final state (A Released/Released, B Refunded, C Resolved,
   receipt count, chain head).
-- `ui/index.html` — single-file verifier UI (Stellar JS SDK via CDN,
+- `index.html` — overview and recorded testnet outcomes.
+- `app/` — create and manage XLM escrows. Disconnected previews use a
+  placeholder source and sequence. Only a connected Freighter wallet on
+  Stellar testnet can authorize a submission from the app.
+- `ui/index.html` — read-only verifier (local Stellar JS SDK 17.5.0,
   Soroban RPC `simulateTransaction` reads, in-browser SHA-256 chain check
   including milestone/bps binding and proof-vs-commitment checks).
 - `JUDGE-GUIDE.md` — 2-minute verification path for judges.
@@ -127,10 +181,12 @@ browser.
 |---|---|---|
 | `create_latch(funder, worker, token, amount, proof_commitment, deadline, arbiter) -> u64` | funder (auth) | single-milestone latch; locks funds, returns latch id |
 | `create_milestone_latch(funder, worker, token, specs, arbiter) -> u64` | funder (auth) | 1–10 milestones; locks the total |
+| `create_with_terms(funder, worker, token, specs, arbiter, terms_hash) -> u64` | funder (auth) | locks funds and records the 32-byte terms digest |
+| `timeout_dispute(latch_id, milestone_index) -> (i128, i128)` | anyone | executes the fixed split at or after resolve_by |
 | `submit_checkpoint(worker, latch_id, checkpoint_hash) -> BytesN<32>` | worker (auth) | appends checkpoint receipt (max 64/latch), returns chain head |
 | `submit_proof(worker, latch_id, milestone_index, proof_hash) -> BytesN<32>` | worker (auth) | rejects wrong hash; on match chains proof, milestone → `Proven` |
 | `release(latch_id) -> i128` | anyone | pays all proven milestones to worker, returns amount |
-| `refund(latch_id) -> i128` | anyone | refunds all expired unproven milestones, returns amount |
+| `refund(latch_id) -> i128` | anyone | refunds expired open milestones, returns amount |
 | `raise_dispute(caller, latch_id, milestone_index, evidence_hash) -> BytesN<32>` | funder or worker (auth) | freezes an open milestone for the arbiter |
 | `resolve_dispute(arbiter, latch_id, milestone_index, worker_bps, ruling_hash) -> (i128, i128)` | named arbiter (auth) | splits a disputed milestone, returns (worker, funder) amounts |
 | `bump_latch(latch_id)`, `bump_receipt(index)` | anyone | extend storage TTL ~30 days |
@@ -143,107 +199,81 @@ Prerequisites: Rust ≥ 1.91 with the `wasm32v1-none` target and Stellar CLI
 
 ```bash
 rustup target add wasm32v1-none
-cargo test                 # 42 unit tests
+cargo test                 # 49 unit tests
+python3 verify_demo.py      # offline recording consistency, independent of RPC
 stellar contract build     # -> target/wasm32v1-none/release/ledgerlatch.wasm
 pip install -r requirements.txt && python3 demo.py --out demo-output.local.json   # fresh testnet lifecycle
-# verifier: serve ui/ statically (or open the file) and click verify
-python3 -m http.server -d ui 8080
+# Open the locally served verifier on localhost
+python3 -m http.server 8080 --bind 127.0.0.1
 ```
+
+### Run the agent example
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 agent_job.py --out agent-run.local
+```
+
+This signs and submits a new testnet job to the recorded deployment. It
+uses local test accounts and Friendbot, generates a versioned CSV, locks
+20 test XLM with a terms digest, reveals the digest, compares the file and
+releases payment. Use a fresh output folder for a new job. Keep
+`demo-keys.json` private. For read-only review, run `python3 verify_demo.py`
+instead. The CLI prints a Pages link for after publication. Before publication
+open its receipt number on the locally served verifier.
 
 ## Testnet deployment (demo run)
 
-Contract: [`CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP`](https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP)
-Funder: `GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ` · Worker: `GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676` · Arbiter: `GAY3TULFZ22FSS375VMM3JU6YQVG2NVS77EP4W6TCUV5QB7P7752ZETO` · Token: native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
+[Deployment transaction](https://stellar.expert/explorer/testnet/tx/70d2274ada66d9242d8328892e9884cc6d28b06bc7ca27f31c206e44b7dff29d) · confirmed by testnet RPC at ledger 6,384,559.
+
+Contract: [`CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC`](https://stellar.expert/explorer/testnet/contract/CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC)
+Funder: `GDZBBNC765LJB5CFVP2MED2IZTL4XLHGYRD2J2PVLECIHREWELGGT2EH` · Worker: `GDY5ZN3EMIYTABJ3SLCIVKGASEHBMUWX2WDHWWB5I5JPQDUXJ4YU6YOY` · Arbiter: `GBZDNG4SN7ZBB3MQ4NCONOXVQE5NEZAWWU6WYG4GN2CL3JEAN4BUXTZD` · Token: native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`
 
 Demo run: latch A milestones 6 + 4 XLM checkpoint → proof → **partial
 release (6 XLM)** → proof → **release (4 XLM)**; latch B 5 XLM expired
 unproven → **Refunded**; latch C 3 XLM disputed → arbiter split
 **2.1 XLM worker / 0.9 XLM funder**.
-Receipt chain head: `54b1b5730a3147502e03a469aec7e64b95094d5dcff67e810e4aa254deeea080`
+The first five receipts end at `a8dedc16afb3a8d7c32b23a28f39b9efe60d4385fd75fcf8d3335c12240680e9`.
+The agent job adds the sixth receipt. Recorded head: `40eac454ff1654164e3aad5bc0338cff5a73d638409c8e943474f407cffc889b`
 
 | Step | Transaction | Result |
 |---|---|---|
-| upload_wasm | [`8d226fe108a59286…`](https://stellar.expert/explorer/testnet/tx/8d226fe108a59286ca0de8da982087103ca878e5e8df4c0c78bba993b567db81) | wasm hash `9e366ca9…` |
-| deploy | [`237fbba02bc818cd…`](https://stellar.expert/explorer/testnet/tx/237fbba02bc818cd5df5fe92ee2b64b52e460ca4d4901fe1ae7a752b652eccbb) | contract above |
-| create_a | [`fb3247a0822d88f1…`](https://stellar.expert/explorer/testnet/tx/fb3247a0822d88f14b14ae1fc0d757dc5b1fd916913961c7751a057b1fa67412) | latch 0 |
-| create_b | [`a069ecaa87181571…`](https://stellar.expert/explorer/testnet/tx/a069ecaa87181571f0f1a5a5ecb2878b3a95273dca23c875a8124f076e1fb4b5) | latch 1 |
-| create_c | [`0c8ccaf5bee88ca5…`](https://stellar.expert/explorer/testnet/tx/0c8ccaf5bee88ca59d657635c25f0dcd3006dbe93688a64fceb954c62879889d) | latch 2 |
-| checkpoint_a | [`3299a56dd8e98771…`](https://stellar.expert/explorer/testnet/tx/3299a56dd8e987719fb6274abe59a82f5a9573ff0115365774d518cf27703714) | receipt 0 |
-| proof_a0 | [`42a2701d5258b2bb…`](https://stellar.expert/explorer/testnet/tx/42a2701d5258b2bbf6e558275943dfac67dc5f05a3f26cd4a6463408373a5d07) | receipt 1 |
-| release_a_partial | [`585ca4b09c03dff7…`](https://stellar.expert/explorer/testnet/tx/585ca4b09c03dff74ee93131dcbddeaaa43209c69b0f539d238ee6cbb5814332) | 60000000 (6 XLM) |
-| proof_a1 | [`435d66d193b945fd…`](https://stellar.expert/explorer/testnet/tx/435d66d193b945fda4dba39ae5632900c02b66a75c04a952a9f4d87142f8ab75) | receipt 2 |
-| release_a_final | [`5c2394bfb1fff657…`](https://stellar.expert/explorer/testnet/tx/5c2394bfb1fff657eb0c2ea0f8a0c67748f952d61e34b56808c5ecad2bbc2b33) | 40000000 (4 XLM) |
-| dispute_c | [`42c4b7856da51c6c…`](https://stellar.expert/explorer/testnet/tx/42c4b7856da51c6c3f5926ecbea220514f72f3869cf902543ee6c29a5bec7a81) | receipt 3 |
-| resolve_c | [`4f63d0f2bf23e32e…`](https://stellar.expert/explorer/testnet/tx/4f63d0f2bf23e32e89eb3d629088692c553017195b1947afb0eab5e3b9d5aebe) | [21000000, 9000000] |
-| refund_b | [`ea362765fdcd3f64…`](https://stellar.expert/explorer/testnet/tx/ea362765fdcd3f64fad0d84e6aa5fa8ffca17bd16a91407850e7944d8b3ea7a2) | 50000000 (5 XLM) |
+| upload_wasm | [`6ab462c5886b26fc…`](https://stellar.expert/explorer/testnet/tx/6ab462c5886b26fc8e92e5ab42b76049604b72ffe307cfedc0794647718e4114) | wasm hash `fe66e06b…` |
+| deploy | [`70d2274ada66d924…`](https://stellar.expert/explorer/testnet/tx/70d2274ada66d9242d8328892e9884cc6d28b06bc7ca27f31c206e44b7dff29d) | contract above |
+| create_a | [`21009316b54b4256…`](https://stellar.expert/explorer/testnet/tx/21009316b54b4256477b29f4a252a02265b256f7b07320bdbe543efd8b57012c) | latch 0 |
+| create_b | [`79c66aba2c4e3916…`](https://stellar.expert/explorer/testnet/tx/79c66aba2c4e3916e005e0236cfce2a1e23513cbc6c531b20993e1a8214b57c6) | latch 1 |
+| create_c | [`ab3bb06f9f040df7…`](https://stellar.expert/explorer/testnet/tx/ab3bb06f9f040df7ed6d01cd3efa1ae9e09672237266ae8ba70e05835e45da29) | latch 2 |
+| checkpoint_a | [`cb0fa5c810ebe42b…`](https://stellar.expert/explorer/testnet/tx/cb0fa5c810ebe42b2c7efb0ff2774f198992ed44557c3854063de1987d56d753) | receipt 0 |
+| proof_a0 | [`71f4c888cca6236d…`](https://stellar.expert/explorer/testnet/tx/71f4c888cca6236d89910df51c3aa6675d6796ceffd2bd405b5342947fc0ae38) | receipt 1 |
+| release_a_partial | [`bb152e6a96bef7fa…`](https://stellar.expert/explorer/testnet/tx/bb152e6a96bef7fabcd4f7ea8187325e2848049b911743fdf758aff766651226) | 60000000 (6 XLM) |
+| proof_a1 | [`81957a6126473c1d…`](https://stellar.expert/explorer/testnet/tx/81957a6126473c1d9adfcec7d74de3dcbc9c06e70067400313b31041462fa745) | receipt 2 |
+| release_a_final | [`9fba312b6eb53caa…`](https://stellar.expert/explorer/testnet/tx/9fba312b6eb53caa8f46d0fd388b62ed71664849aedf1e22e85a942f01108ffd) | 40000000 (4 XLM) |
+| dispute_c | [`193e4c51e4b95a20…`](https://stellar.expert/explorer/testnet/tx/193e4c51e4b95a201eb8e77b7eb2a5954c76410063109968320ecb42c3b5a502) | receipt 3 |
+| resolve_c | [`8020232250903956…`](https://stellar.expert/explorer/testnet/tx/802023225090395680c3d71c51fb9005337b6a9d8586e8aa2f626ff11378c152) | [21000000, 9000000] |
+| refund_b | [`2a8958a6458ad539…`](https://stellar.expert/explorer/testnet/tx/2a8958a6458ad53981cdcf0eba8bc87c6650b8b7fa43693e32d1aa0354d097c2) | 50000000 (5 XLM) |
+| agent lock | [20 XLM](https://stellar.expert/explorer/testnet/tx/0b7da9321fd6893218d53c6329d61ffc2ba07ecc05f1c2d0de5b696521e28f28) | latch 3 |
+| agent proof | [CSV digest](https://stellar.expert/explorer/testnet/tx/c03fa2184c76132026a420d9396ce201a169943d56886a8c65deebd3c28ec5b7) | receipt 5 |
+| agent release | [20 XLM](https://stellar.expert/explorer/testnet/tx/25f97efcc2be82f4acab3e346c938f31cd83fdcdb4379ad388730975b277751f) | worker paid |
 
-Explorer: https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP
+Explorer: https://stellar.expert/explorer/testnet/contract/CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC
 
 ## Market fit
 
-**First user (hypothesis, not traction).** A small agency hires a freelance
-automation developer for a $300 workflow build, split as two milestones:
-$180 for the workflow export, $120 for the handover doc + test run. Before
-funding, both sides agree the deliverables as files, so each milestone's
-commitment is simply the SHA-256 of the agreed file. The agency locks the
-$300 in a latch (priced in a stablecoin, see "Tokens / USDC" below); the
-developer can see the money is real before starting, records checkpoint
-hashes as work progresses, and the moment a milestone's proof hash matches,
-anyone can release that milestone — the agency cannot sit on an "approve"
-button, and the developer cannot be paid for a different file than the one
-agreed. If a deadline passes unproven, that milestone refunds. If delivery
-is partial, the arbiter named at creation splits it, on the record. The
-hash proves the agreed artifact arrived; it does not judge whether the
-workflow is *good* — that is what agreeing the file (and the arbiter) is
-for. This persona is a hypothesis to validate, not a customer: there are
-no users, waitlist, or integrations yet.
+The initial customer hypothesis is an agent paying another worker for a
+versioned, already-prepared file. A human or service can control either
+account. The demo uses SDK transactions on testnet. No autonomous agents,
+customer traction, encrypted delivery or production deployment are claimed.
 
-**Why this wedge first.** Machine-checkable deliverables — code releases,
-datasets, report files, signed builds, test results — are exactly where a
-hash commitment has no friction, and where strangers (or agents) most need
-settlement without trust. Agents are the sharp end: as agents get wallets
-and get hired for tasks, "pay on proof of deliverable" is the missing half
-of agent payments. Spending guardrails cap what an agent can *spend*;
-LedgerLatch settles what a worker — human or agent — gets *paid*, only
-when the agreed artifact shows up by the deadline. An agent worker needs
-no special casing: it submits checkpoint/proof hashes like anyone else,
-and release is permissionless and objective, so neither a human approver
-nor a platform has to be awake for earned payment to move.
-
-**Who pays / pricing sketch (illustrative, nothing live).** The funder
-locks the milestone amounts up front — that lock is the product. The
-contract takes no fee today. A production model to validate: a marketplace
-or hosted front-end charges ~1% of released funds (small minimum, capped),
-or sells the arbiter seat as a paid dispute service; direct contract use
-stays free. No pricing, demand, or production service is established here.
-
-**How it compares** (competitor characterisations from public repos/pages
-checked 22 Dec 2026; rivals move fast, re-check before quoting):
-
-| Option | What it does | Gap LedgerLatch fills |
+| Alternative | Where it fits | LedgerLatch boundary |
 |---|---|---|
-| StellarPay Guard (closest direct rival) | Guarded freelance invoices: exact amount/destination fixed on-chain, Freighter UI | No custody/escrow, no milestones, no dispute path (listed as not built) — payment still relies on the payer sending |
-| Agent spending guardrails (Veil, OrbitGuard, Tollbooth 402, OrbitMeter cluster) | x402/agent spending caps, allowlists, policy vaults | Authorise *spending*; they don't settle *work* — no milestone escrow, proof-gated release, or receipt chain for deliverables |
-| 2-of-2 multisig escrow | Both parties co-sign release | Hostage standoff: either side can refuse to co-sign and freeze funds; no deadlines, milestones, or delivery history |
-| Platform escrow (marketplace-held) | Hosted buyer protection + disputes | Custodian + platform fees/rules; history lives in the platform's editable records, and strangers outside the platform can't use it |
-| **LedgerLatch** | Milestone escrow, proof-hash-gated permissionless release/refund, optional arbiter bps split, all bound into one hash-chained receipt log | Testnet only, no wallet-ready create flow yet (unsigned previews), no users — see honest limits |
+| [Approval-based escrow](https://docs.trustlesswork.com/trustless-work/introduction/technology-overview/roles-in-trustless-work) | A reviewer evaluates the work before release. | The reveal itself makes a milestone releasable. Quality-sensitive work needs a separate review process. |
+| [x402 payment schemes](https://docs.x402.org/schemes/overview) | Request payments, usage billing or authorization and capture on supported networks. | The unit here is a funded job with a deadline, a public digest and linked evidence. |
+| Signer policies | Constrain recipients, fees, limits and retries. | Agent software must enforce its own spend policy and deduplicate job creation. |
 
-**Why proof-hash escrow instead of trust or multisig.** Trust fails exactly
-when the two sides are strangers. LedgerLatch removes the approve button
-from the happy path — release and refund are fully determined by on-chain
-state (hash matched before deadline → worker; deadline passed unproven →
-funder), so neither side can block the other. And unlike a chat log, the
-checkpoint / proof / dispute history is hash-chained on-chain, so neither
-side can rewrite what was delivered, or when, after the fact.
-
-**Honest limits.** No users, waitlist, or integration yet — this is a
-hackathon build on testnet, and the recorded demo escrows XLM (see the
-USDC section for exactly what that does and doesn't prove). Agreeing a
-deliverable hash up front is real friction for subjective work, and the
-arbiter is a trusted party with no discovery or reputation layer yet.
-There is no signing wallet UI for creating a latch — the page is a
-read-only verifier plus unsigned previews. Those are the next steps, in
-that order, before any mainnet claim.
+Fees can exceed the payout. In this recorded testnet run the worker paid
+29.7469968 test XLM for one checkpoint and two proofs on latch A, versus
+10 XLM released. These figures are specific to testnet. Check the network
+fees before signing. The contract collects no platform fee.
 
 ## Tokens / USDC — what is proven, what is not
 
@@ -270,39 +300,27 @@ dressed up as a USDC proof.
 
 ## Host the verifier (GitHub Pages, zero build)
 
-`ui/index.html` is a single static file: no build step, no local assets,
-only relative anchors and a pinned CDN import of the Stellar JS SDK. It
-works from any subpath. To publish it on GitHub Pages from this repo:
+The three frontends are static and subpath-safe. Serve the repository root
+with `python3 -m http.server 8080 --bind 127.0.0.1` and open `http://localhost:8080/`,
+`/app/` or `/ui/`. The verifier can also run by itself with the contents of
+`ui/` including `ui/assets/`. GitHub Pages serves the root of
+`main`. The shared CSS, C6 Release marks and read-only RPC helper live in
+`ui/assets/`. All links work under the `/ledgerlatch/` project path.
 
-1. Push the repo (the page must be on the branch you publish).
-2. GitHub → repo **Settings → Pages → Build and deployment → Deploy from
-   a branch**, select the branch and folder **`/(root)`**, save. (Pages'
-   folder selector offers root or `/docs`, not `/ui` — publishing the
-   root still serves the `ui/` subdirectory, so no copy or redirect file
-   is needed. The committed `.nojekyll` stops Jekyll from processing it.)
-3. The verifier is then live at
-   `https://<owner>.github.io/<repository>/ui/` — put that URL in the
-   submission and at the top of this README once it exists; do not claim
-   a live link before step 2 is done.
-
-Caveats: the page needs network access (CDN SDK + Soroban RPC), and
-`file://` is not a reliable way to open it — ES-module loading and
-`crypto.subtle` (secure-context only) can fail from disk. Serve it over
-HTTP instead: `python3 -m http.server -d ui 8080` locally, or Pages above.
+Live reads need Soroban RPC access. Use HTTPS or localhost for Web Crypto.
+The static files include the browser distributions of
+`@stellar/stellar-sdk@17.5.0` (dist/stellar-sdk.min.js) and
+`@stellar/freighter-api@6.0.2` (build/index.min.js). The latter loads only
+on the escrow app. Typography uses Inter via Fontsource. See the [visual references](docs/BRAND.md). See the license files
+under `ui/assets/` and `app/`.
 
 ![LedgerLatch architecture](docs/architecture.svg)
 
 ## Design notes / honest limits
 
-- The commitment is a hash of the deliverable agreed up front. LedgerLatch
-  proves *the agreed artifact was delivered by the deadline*; judging
-  subjective quality still needs the parties to agree on what hash counts
-  (e.g. hash of a spec-conforming file, a signed release, a test report).
-  The arbiter path covers the "partially delivered" case, but only for
-  milestones the parties chose to put under an arbiter at creation — and an
-  arbiter is a trusted party by definition: they can split any disputed
-  milestone arbitrarily. No arbiter named = no dispute path, purely
-  objective settlement.
+- See [What the reveal establishes](#what-the-reveal-establishes). No
+  arbiter means no dispute path. A trusted arbiter controls the entire split
+  of disputed funds for seven days. A 50/50 fallback can incentivize a strategic dispute if the referee is unavailable.
 - Permissionless `release`/`refund` is deliberate: outcomes are fully
   determined by on-chain state, so neither side can block the other.
 - The latch token must be a standard Stellar Asset Contract (or a SEP-41
@@ -315,7 +333,7 @@ HTTP instead: `python3 -m http.server -d ui 8080` locally, or Pages above.
   instance storage holding the counters/chain head, so ids cannot be
   reused while latches are active. Anyone can call `bump_latch` /
   `bump_receipt` to keep entries alive. Treat ~30 days from the last write
-  or bump as the supported lifetime of a latch/receipt entry: a deadline
+  or bump as the target lifetime of a latch/receipt entry: a deadline
   set further out, or an entry left untouched longer than that, may be
   archived and need a restore before proof, release, refund, or verifier
   reads can touch it. Funds are not lost by archival, but settlement waits

@@ -1,604 +1,255 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LedgerLatch — milestone escrow, tied to proof (Stellar testnet)</title>
-<meta name="description" content="Milestone escrow on Stellar where payment releases when the SHA-256 proof hash matches the agreed deliverable. Live receipt-chain verifier, demo escrows, unsigned previews. Testnet only, no real funds.">
-<meta property="og:title" content="LedgerLatch — milestone escrow with verifiable proof">
-<meta property="og:description" content="Proof hashes and decisions recorded in a hash-chained receipt log. Stellar testnet demo — no real funds.">
-<meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 4h16a2 2 0 0 1 2 2v20l-3-2-3 2-4-2-4 2-3-2-3 2V6a2 2 0 0 1 2-2z' fill='white' stroke='%23161A20' stroke-width='2'/%3E%3Cpath d='M12 8.5v13' stroke='%23161A20' stroke-width='2'/%3E%3Ccircle cx='12' cy='8.5' r='2' fill='%23161A20'/%3E%3Ccircle cx='12' cy='15' r='2' fill='white' stroke='%23161A20'/%3E%3Ccircle cx='12' cy='21.5' r='2' fill='%23161A20'/%3E%3C/svg%3E">
-<style>
-  /* Codex design lead, round 12: "Proof, in the open" — light evidence
-     ledger. Mercury restraint, Stripe tabular/state-only colour, Ramp
-     receipt rows, OrbitAjo proof-first, OrbitGuard live testnet page. */
-  :root{
-    --bg:#F6F7F8; --surface:#FFFFFF; --ink:#161A20; --secondary:#56616D;
-    --border:#D9DEE4; --quiet:#EEF1F4;
-    --released:#146C43; --refunded:#4B5563; --resolved:#6D3BC0;
-    --pending:#8A4B08; --failed:#B42318; --radius:16px;
-    --sans:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    --mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
-  }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
-    line-height:1.55;font-variant-numeric:tabular-nums}
-  a{color:var(--ink);text-underline-offset:3px}
-  code{font-family:var(--mono);font-size:.84em;overflow-wrap:anywhere}
-  .wrap{max-width:1120px;margin:0 auto;padding:0 48px}
-  :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-  header{position:sticky;top:0;z-index:10;background:var(--surface);
-    border-bottom:1px solid var(--border);box-shadow:0 2px 8px rgba(22,26,32,.05)}
-  .nav{display:flex;align-items:center;gap:12px;min-height:64px}
-  .wordmark{font-size:18px;font-weight:650;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
-  .nav nav{margin-left:auto;display:flex;gap:24px;align-items:center}
-  .nav nav a{color:var(--secondary);text-decoration:none;font-size:.95rem;min-height:44px;display:inline-flex;align-items:center}
-  .nav nav a:hover{color:var(--ink)}
-  .pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border);
-    background:var(--surface);border-radius:999px;padding:4px 12px;font-size:.78rem;
-    color:var(--secondary);font-family:var(--mono);letter-spacing:.06em;white-space:nowrap}
-  .dot{width:8px;height:8px;border-radius:50%;background:var(--released);flex:none}
-  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;
-    padding:.6rem 1.2rem;border-radius:10px;border:1px solid var(--ink);
-    background:var(--ink);color:#fff;font-weight:650;text-decoration:none;font-size:1rem;cursor:pointer;font-family:var(--sans)}
-  .btn:hover{background:#2A313B}
-  .hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;padding:64px 0 40px;align-items:start}
-  .hero>*{min-width:0}
-  .eyebrow{font-family:var(--mono);font-size:.8rem;letter-spacing:.14em;color:var(--secondary);text-transform:uppercase}
-  h1{font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.08;letter-spacing:-.025em;font-weight:650;margin:.35em 0 .4em}
-  .lede{font-size:1.12rem;color:var(--secondary);max-width:58ch;margin:0 0 28px}
-  .lede strong{color:var(--ink)}
-  .cta{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
-  button{font-family:var(--sans);font-size:1rem;font-weight:650;border-radius:10px;
-    border:1px solid var(--border);background:var(--surface);color:var(--ink);
-    padding:.65rem 1.25rem;cursor:pointer;min-height:44px}
-  button:hover{border-color:var(--secondary)}
-  button:disabled{opacity:.55;cursor:wait}
-  button.primary{background:var(--ink);border-color:var(--ink);color:#fff}
-  button.primary:hover{background:#2A313B}
-  .note{color:var(--secondary);font-size:.92rem;margin-top:16px}
-  .snapshot{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
-  .snapshot h2{font-size:1rem;margin:0 0 4px}
-  .snapshot .sub{margin:0 0 12px}
-  .snaprow{display:flex;justify-content:space-between;gap:12px;align-items:center;
-    padding:12px 0;border-top:1px solid var(--border);text-decoration:none;color:var(--ink)}
-  .snaprow .amt{font-weight:650;font-size:1.05rem;text-align:right}
-  .snaprow .dest{color:var(--secondary);font-size:.88rem}
-  .metastrip{display:flex;gap:16px;flex-wrap:wrap;border-top:1px solid var(--border);
-    padding-top:12px;margin-top:4px;color:var(--secondary);font-size:.9rem}
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);
-    border:1px solid var(--border);border-radius:var(--radius);margin:8px 0}
-  .stat{padding:16px 20px;min-width:0}
-  .stat+.stat{border-left:1px solid var(--border)}
-  .stat .n{font-size:1.4rem;font-weight:650;letter-spacing:-.02em}
-  .stat .k{color:var(--secondary);font-size:.88rem}
-  section{padding:44px 0}
-  h2{font-size:1.65rem;letter-spacing:-.02em;font-weight:650;margin:0 0 8px}
-  .sub{color:var(--secondary);max-width:70ch;margin:0 0 24px}
-  .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px}
-  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;min-width:0}
-  .card h3{margin:0 0 8px;font-size:1.05rem}
-  .card p{margin:0;color:var(--secondary);font-size:.96rem}
-  .step{font-family:var(--mono);font-size:.8rem;color:var(--secondary);letter-spacing:.12em;text-transform:uppercase;margin-bottom:8px}
-  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
-  .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px;margin-bottom:18px}
-  label{display:block;font-weight:600;font-size:.9rem;margin-bottom:6px}
-  label .hint{color:var(--secondary);font-weight:400}
-  input,textarea{width:100%;padding:.62rem .7rem;border-radius:10px;border:1px solid var(--border);
-    background:var(--surface);color:var(--ink);font-family:var(--mono);font-size:.88rem;min-height:44px}
-  textarea{font-family:var(--sans);resize:vertical}
-  input:focus,textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
-  .banner{border-radius:var(--radius);padding:18px 20px;margin:20px 0;border:1px solid var(--border);background:var(--surface)}
-  .banner.ok{border-left:6px solid var(--released)}
-  .banner.bad{border-left:6px solid var(--failed)}
-  .banner.warn{border-left:6px solid var(--pending)}
-  .copybtn{min-height:32px;padding:.2rem .7rem;font-size:.85rem;margin-left:8px}
-  .muted{color:var(--secondary)}
-  .latches{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px;margin:20px 0}
-  .latch{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;min-width:0}
-  .latch h3{margin:0 0 4px;font-size:1.1rem}
-  .latch .total{font-size:1.5rem;font-weight:650;letter-spacing:-.02em}
-  .latch .meta{color:var(--secondary);font-size:.88rem;margin-top:10px;overflow-wrap:anywhere}
-  .ms{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;
-    border-top:1px solid var(--border);padding:9px 0;font-size:.95rem}
-  .status{font-family:var(--mono);font-size:.78rem;border:1px solid currentColor;border-radius:999px;
-    padding:2px 10px;white-space:nowrap;background:var(--surface)}
-  .status.Released,.status.Proven{color:var(--released)}
-  .status.Refunded{color:var(--refunded)}
-  .status.Resolved{color:var(--resolved)}
-  .status.Open{color:var(--pending)}
-  .status.Disputed{color:var(--failed)}
-  .tablewrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--radius);margin:16px 0;background:var(--surface)}
-  table{border-collapse:collapse;width:100%;font-size:.9rem}
-  caption{text-align:left;font-weight:650;padding:14px 16px 4px;font-size:1rem}
-  th,td{padding:.6rem .7rem;text-align:left;vertical-align:top;border-top:1px solid var(--border)}
-  th{color:var(--secondary);font-weight:600;border-top:none}
-  tbody tr:nth-child(even){background:#FAFBFC}
-  .chain{display:flex;align-items:flex-start;margin:26px 0 6px;overflow-x:auto;padding-bottom:6px}
-  .node{flex:1;min-width:118px;text-align:center;position:relative}
-  .node::before{content:"";position:absolute;top:13px;left:-50%;width:100%;height:1px;background:var(--border)}
-  .node:first-child::before{display:none}
-  .diamond{width:22px;height:22px;margin:2px auto 10px;transform:rotate(45deg);border-radius:5px;
-    background:var(--surface);border:2px solid var(--ink);position:relative;z-index:1}
-  .diamond.Proof{border-color:var(--released)} .diamond.Dispute{border-color:var(--failed)}
-  .diamond.Resolution{border-color:var(--resolved)}
-  .node .kind{font-family:var(--mono);font-size:.82rem}
-  .node .who{color:var(--secondary);font-size:.8rem}
-  pre{background:var(--ink);color:#E8ECF1;border-radius:12px;padding:16px;
-    overflow-x:auto;font-family:var(--mono);font-size:.8rem;white-space:pre-wrap;overflow-wrap:anywhere}
-  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}
-  footer{background:var(--ink);color:#fff;padding:40px 0 48px;font-size:.94rem;margin-top:24px}
-  footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:24px}
-  footer p{color:#D1D7DE;margin:0 0 8px}
-  footer a{color:#fff}
-  @media (max-width:900px){.wrap{padding:0 24px}.hero{grid-template-columns:1fr;gap:32px}}
-  @media (max-width:640px){
-    .wrap{padding:0 16px}
-    .nav nav a{display:none}
-    .hero{padding:40px 0 24px}
-    .stats{grid-template-columns:1fr 1fr}
-    .stat:nth-child(3){border-left:none}
-    .stat:nth-child(n+3){border-top:1px solid var(--border)}
-    .panel,.card,.latch,.snapshot{padding:16px}
-    .cta .btn,.cta button{flex:1 1 100%}
-    /* receipt table becomes stacked rows, no page-level horizontal scroll */
-    .tablewrap{overflow-x:visible}
-    table,thead,tbody,tr,td{display:block;width:100%}
-    thead{display:none}
-    tr{border-top:1px solid var(--border);padding:10px 14px}
-    td{border-top:none;padding:.2rem 0}
-  }
-</style>
-</head>
-<body>
-<header><div class="wrap nav">
-  <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 4h16a2 2 0 0 1 2 2v20l-3-2-3 2-4-2-4 2-3-2-3 2V6a2 2 0 0 1 2-2z" fill="#FFFFFF" stroke="#161A20" stroke-width="1.6"/><path d="M12 8.5v13" stroke="#161A20" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="8.5" r="1.9" fill="#161A20"/><circle cx="12" cy="15" r="1.9" fill="#FFFFFF" stroke="#161A20" stroke-width="1.4"/><circle cx="12" cy="21.5" r="1.9" fill="#161A20"/><path d="M16.5 8.5h6M16.5 15h6M16.5 21.5h6" stroke="#161A20" stroke-width="1.1" stroke-linecap="round"/></svg>
-  <a class="wordmark" href="#top">LedgerLatch</a>
-  <nav>
-    <a href="#how">How it works</a><a href="#verify">Verify</a><a href="#explorer">Escrows</a><a href="#build">Create / prove</a>
-    <span class="pill"><span class="dot"></span>TESTNET</span>
-  </nav>
-</div></header>
-
-<main class="wrap" id="top">
-  <div class="hero">
-    <div>
-      <div class="eyebrow">Stellar Soroban · Testnet</div>
-      <h1>Milestone escrow, tied to proof.</h1>
-      <p class="lede">Release follows a SHA-256 match to the agreed deliverable.
-      <strong>Anyone can trigger payout</strong> — no “approve” button hostage. Receipts chain
-      checkpoints, proofs, disputes and resolutions. A match confirms the artifact arrived,
-      not its quality.</p>
-      <div class="cta">
-        <button class="primary" id="hero-verify">Verify demo state</button>
-        <a href="#explorer">Explore demo escrows</a>
-        <span class="pill">NO CUSTODIAN</span>
-      </div>
-      <p class="note">Unsigned builders · no custodian · no real funds ·
-      <a href="https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP">contract on stellar.expert</a></p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Receipt verifier · LedgerLatch</title>
+    <meta
+      name="description"
+      content="Milestone escrow for agent jobs on Stellar testnet. Reveal the agreed file hash, share a proof link and verify the release."
+    />
+    <meta property="og:image" content="https://miretti67.github.io/ledgerlatch/docs/og-card.png" />
+    <meta property="og:title" content="LedgerLatch · Milestone escrow for agent jobs" />
+    <meta
+      property="og:description"
+      content="One payer, one worker and a proof link anyone can check on Stellar testnet."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="assets/icon.svg?v=c6" />
+    <link rel="stylesheet" href="assets/site.css" />
+    <link rel="stylesheet" href="assets/work.css" />
+    <script src="assets/stellar-sdk-17.5.0.min.js" defer></script>
+    <script defer src="assets/site.js"></script>
+    <script defer src="assets/read.js"></script>
+    <script defer src="ui.js"></script>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="bar">
+        <a href="../" class="brand">
+          <img src="assets/wordmark.svg" alt="LedgerLatch" />
+        </a>
+        <nav id="nav" aria-label="Main">
+          <a href="../">Home</a>
+          <a href="../#demo">How it works</a>
+          <a href="../app/">Lock funds</a>
+          <a href="../ui/" aria-current="page">Check proof</a>
+        </nav>
+        <button
+          class="menu"
+          type="button"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+          aria-controls="nav"
+        >
+          <svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6">
+            <path d="M2 9h20M2 15h20" />
+          </svg>
+        </button>
+        <a class="launch" href="../app/">
+          Open app
+          <svg
+            class="arr"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <path d="M4 20 20 4M4 4h16v16" />
+          </svg>
+        </a>
+      </header>
+      <main>
+        <div class="workhead">
+          <h1>Check a payment.</h1>
+          <div class="eyebrow">
+            <span class="plus" aria-hidden="true"></span>
+            Stellar testnet　/　Read-only
+          </div>
+        </div>
+        <section id="verify-panel" class="paper">
+          <div class="verify-top">
+            <div>
+              <div class="eyebrow">
+                <span class="plus" aria-hidden="true"></span>
+                Contract state
+              </div>
+              <h2>Verify the proof</h2>
+              <p>
+                Recompute every receipt on Stellar testnet. Open a proof to check the file locally. No
+                wallet needed.
+              </p>
+              <button class="cta" id="verify">
+                Check again
+                <svg
+                  class="arr"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  aria-hidden="true"
+                >
+                  <path d="M4 20 20 4M4 4h16v16" />
+                </svg>
+              </button>
+            </div>
+            <div class="ticket">
+              <div class="eyebrow">Recorded demo　 /　 006</div>
+              <h3>6 linked receipts</h3>
+              <div class="rail">
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+                <i></i>
+              </div>
+              <div class="mono">40eac454…889b</div>
+              <small>Expected head at demo time</small>
+            </div>
+          </div>
+          <details id="settings">
+            <summary>Contract &amp; RPC settings</summary>
+            <div class="fields">
+              <div>
+                <label for="contract">Contract ID</label>
+                <input id="contract" value="CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC" />
+              </div>
+              <div>
+                <label for="rpc">Soroban RPC URL</label>
+                <input id="rpc" value="https://soroban-testnet.stellar.org" />
+              </div>
+              <div>
+                <label for="source">
+                  Source account
+                  <span class="hint">(simulation only, any funded testnet account)</span>
+                </label>
+                <input id="source" value="GDZBBNC765LJB5CFVP2MED2IZTL4XLHGYRD2J2PVLECIHREWELGGT2EH" />
+              </div>
+            </div>
+          </details>
+          <div id="out" aria-live="polite"></div>
+        </section>
+        <details id="file-check">
+          <summary>Prepare a commitment or check a file</summary>
+          <p>
+            Workers, share only the public commitment and a preview before funding. Buyers, paste the
+            submitted hash from the relevant Proof receipt to check the file you received. Files stay in
+            this browser.
+          </p>
+          <label>
+            Exact file
+            <input type="file" id="file-input" />
+          </label>
+          <label>
+            Proof receipt’s submitted hash (optional)
+            <input id="expected" autocomplete="off" placeholder="64 hexadecimal characters" />
+          </label>
+          <button type="button" id="hash-file">Check file locally</button>
+          <div id="comparison" aria-live="polite"></div>
+        </details>
+        <details id="method">
+          <summary>How verification works</summary>
+          <p>
+            For each receipt we recompute SHA-256 over the previous hash, latch ID, event type, milestone
+            index, worker share, submitted hash and timestamp. We hash each proof’s 32 raw bytes and
+            compare the result with its milestone commitment. The final link must match the contract
+            head. The demo’s first six receipts are also checked against the published head.
+          </p>
+        </details>
+        <details id="build">
+          <summary>Build an unsigned preview</summary>
+          <p>
+            Inspect the create arguments or build a proof transaction. These tools cannot sign or submit
+            a transaction. Use the
+            <a href="../app/">escrow app ↗</a>
+            to sign in Freighter.
+          </p>
+          <div class="two">
+            <div class="card">
+              <div class="step">
+                Funder ·
+                <span class="pill">UNSIGNED PREVIEW</span>
+              </div>
+              <h3>Create-latch preview</h3>
+              <p style="margin-bottom: 14px">
+                Single-milestone
+                <code>create_latch</code>
+                arguments, exactly as the contract expects them. Builds an unsigned preview — it does not
+                submit or fund an escrow. The token is any Stellar Asset Contract (native XLM below; a
+                testnet USDC SAC works the same way if the funder holds the asset with its trustline).
+              </p>
+              <label for="c-worker">Worker address (G…)</label>
+              <input id="c-worker" value="GDY5ZN3EMIYTABJ3SLCIVKGASEHBMUWX2WDHWWB5I5JPQDUXJ4YU6YOY" />
+              <label for="c-token" style="margin-top: 12px">Token SAC address (C…)</label>
+              <input id="c-token" value="CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC" />
+              <label for="c-amount" style="margin-top: 12px">
+                Amount (token units, 7 decimals, testnet)
+              </label>
+              <input id="c-amount" value="10" inputmode="decimal" />
+              <label for="c-deliverable" style="margin-top: 12px">
+                Agreed deliverable
+                <span class="hint">(hashed locally, never uploaded)</span>
+              </label>
+              <textarea id="c-deliverable" rows="2">
+ledgerlatch demo milestone 0: draft deliverable v1</textarea>
+              <label for="c-days" style="margin-top: 12px">Deadline (days from now)</label>
+              <input id="c-days" value="7" inputmode="numeric" />
+              <button id="c-build" style="margin-top: 16px">Preview create transaction</button>
+              <div id="c-out" aria-live="polite"></div>
+            </div>
+            <div class="card">
+              <div class="step">
+                Worker ·
+                <span class="pill">UNSIGNED PREVIEW</span>
+              </div>
+              <h3>Submit-proof preview</h3>
+              <p style="margin-bottom: 14px">
+                Builds an unsigned
+                <code>submit_proof</code>
+                transaction XDR against the RPC above — it does not submit proof or release funds. Review
+                it, then sign in your own wallet if you choose.
+              </p>
+              <label for="p-worker">Worker address (G…, transaction source)</label>
+              <input id="p-worker" value="GDY5ZN3EMIYTABJ3SLCIVKGASEHBMUWX2WDHWWB5I5JPQDUXJ4YU6YOY" />
+              <label for="p-latch" style="margin-top: 12px">Latch ID</label>
+              <input id="p-latch" value="0" inputmode="numeric" />
+              <label for="p-milestone" style="margin-top: 12px">Milestone index</label>
+              <input id="p-milestone" value="0" inputmode="numeric" />
+              <label for="p-deliverable" style="margin-top: 12px">
+                Deliverable
+                <span class="hint">(its digest opens the commitment)</span>
+              </label>
+              <textarea id="p-deliverable" rows="2">
+ledgerlatch demo milestone 0: draft deliverable v1</textarea>
+              <button id="p-build" style="margin-top: 16px">Preview proof transaction</button>
+              <div id="p-out" aria-live="polite"></div>
+            </div>
+          </div>
+        </details>
+      </main>
+      <footer>
+        <a href="../" class="brand">
+          <img src="assets/wordmark.svg" alt="LedgerLatch" />
+        </a>
+        <div class="footlinks">
+          <a href="../app/">Escrow app</a>
+          <a href="../ui/">Check proof</a>
+          <a href="https://github.com/miretti67/ledgerlatch">GitHub ↗</a>
+          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md">Judge guide ↗</a>
+          <a href="https://dorahacks.io/build/55919">DoraHacks ↗</a>
+        </div>
+        <div class="bottom">
+          <span>Stellar testnet · No real funds</span>
+          <a
+            class="mono"
+            href="https://stellar.expert/explorer/testnet/contract/CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC"
+          >
+            Contract　 CDLFVIZ2…FBBC ↗
+          </a>
+        </div>
+      </footer>
     </div>
-    <div class="snapshot" aria-label="Demo snapshot">
-      <h2>Demo snapshot</h2>
-      <p class="sub">Seeded testnet lifecycle — verify it live below.</p>
-      <a class="snaprow" href="#explorer"><span><span class="status Released">Released</span><br><span class="dest">Latch A · paid to the worker</span></span><span class="amt">10 XLM<br><span class="dest">6 + 4 milestones</span></span></a>
-      <a class="snaprow" href="#explorer"><span><span class="status Refunded">Refunded</span><br><span class="dest">Latch B · returned to the funder</span></span><span class="amt">5 XLM</span></a>
-      <a class="snaprow" href="#explorer"><span><span class="status Resolved">Resolved</span><br><span class="dest">Latch C · arbiter split</span></span><span class="amt">2.1 / 0.9 XLM</span></a>
-      <div class="metastrip"><span>5 receipts</span><span>head <code>54b1b573…a080</code></span><span>contract <code>CAMJ7JMQ…DDBP</code></span></div>
-    </div>
-  </div>
-
-  <div class="stats" aria-label="Demo facts">
-    <div class="stat"><div class="n">3</div><div class="k">demo escrows — released, refunded, resolved</div></div>
-    <div class="stat"><div class="n">5</div><div class="k">chained receipts, recomputed in your browser</div></div>
-    <div class="stat"><div class="n">42/42</div><div class="k">unit tests passing (<code>cargo test</code>)</div></div>
-    <div class="stat"><div class="n">0</div><div class="k">custodians — release &amp; refund are permissionless</div></div>
-  </div>
-
-  <section id="how" aria-label="How it works">
-    <h2>How a latch settles</h2>
-    <p class="sub">The deliverable is agreed as a hash up front — a code release, dataset, report
-    file, signed build. The contract only ever checks hashes, deadlines and signatures.</p>
-    <div class="grid4">
-      <div class="card"><div class="step">1 · Agree</div><h3>Funder commits</h3>
-        <p>1–10 milestones, each with amount, proof-hash commitment and deadline, plus an optional
-        arbiter agreed up front. Funding is verified by balance delta, so fee-on-transfer tokens
-        are rejected instead of underfunding the escrow.</p></div>
-      <div class="card"><div class="step">2 · Submit proof</div><h3>Worker delivers</h3>
-        <p>Progress checkpoints and the final proof are appended to a single global receipt chain.
-        A wrong hash is rejected and records nothing; a matching hash marks the milestone Proven.</p></div>
-      <div class="card"><div class="step">3 · Check</div><h3>State decides</h3>
-        <p>The contract compares the submitted SHA-256 hash with the agreed commitment. Proven
-        milestones pay the worker, expired ones refund the funder — triggered by anyone, settled
-        independently.</p></div>
-      <div class="card"><div class="step">4 · Resolve</div><h3>Receipts remain</h3>
-        <p>Disputed milestones freeze for the arbiter's basis-point split, bound into the same
-        chain. Anyone can recompute every link below — no wallet needed.</p></div>
-    </div>
-  </section>
-
-  <section id="verify">
-    <h2>Verify the testnet state</h2>
-    <p class="sub">Reads contract state through Soroban RPC simulation (<strong>read-only, no wallet
-    needed</strong>) and independently re-checks every link:
-    <code>receipt_hash = SHA-256(prev_hash ‖ latch_id_be64 ‖ kind_byte ‖ milestone_index_be32 ‖ worker_bps_be32 ‖ hash ‖ timestamp_be64)</code>,
-    kind_byte 0=checkpoint, 1=proof, 2=dispute, 3=resolution, <code>0xFFFFFFFF</code> for absent
-    milestone/bps. It also checks each proof receipt against its milestone's committed deliverable
-    hash and that resolution splits are within 0–10000 bps. The recorded demo contract is
-    prefilled; expected head <code>54b1b573…a080</code>.</p>
-    <div class="panel">
-      <div class="fields">
-        <div><label for="contract">Contract ID</label>
-          <input id="contract" value="CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP"></div>
-        <div><label for="rpc">Soroban RPC URL</label>
-          <input id="rpc" value="https://soroban-testnet.stellar.org"></div>
-        <div><label for="source">Source account <span class="hint">(simulation only, any funded testnet account)</span></label>
-          <input id="source" value="GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ"></div>
-      </div>
-      <button class="primary" id="verify">Fetch state &amp; verify chain</button>
-      <span class="muted" id="verify-note">Runs automatically on load; nothing is signed or sent.</span>
-      <div id="out" aria-live="polite"></div>
-    </div>
-  </section>
-
-  <section id="build">
-    <h2>Create a latch / submit proof</h2>
-    <p class="sub">Safe by default: this page is <strong>read-only</strong>. The builders below compute
-    the real SHA-256 commitment in your browser and produce an <strong>unsigned</strong> call preview
-    (for submit-proof, a real unsigned transaction XDR built against the testnet RPC). Nothing is
-    signed, submitted, or faked — signing happens in your own wallet tooling. Testnet only; never
-    use real funds or a mainnet key here.</p>
-    <div class="banner warn" id="wallet-status">Checking for a Freighter wallet…</div>
-    <div class="two">
-      <div class="card">
-        <div class="step">Funder · <span class="pill">UNSIGNED PREVIEW</span></div><h3>Create-latch preview</h3>
-        <p style="margin-bottom:14px">Single-milestone <code>create_latch</code> arguments, exactly as
-        the contract expects them. Builds an unsigned preview — it does not submit or fund an escrow.
-        The token is any Stellar Asset Contract (native XLM below; a testnet USDC SAC works the
-        same way if the funder holds the asset with its trustline).</p>
-        <label for="c-worker">Worker address (G…)</label>
-        <input id="c-worker" value="GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676">
-        <label for="c-token" style="margin-top:12px">Token SAC address (C…)</label>
-        <input id="c-token" value="CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC">
-        <label for="c-amount" style="margin-top:12px">Amount (token units, 7 decimals, testnet)</label>
-        <input id="c-amount" value="10" inputmode="decimal">
-        <label for="c-deliverable" style="margin-top:12px">Agreed deliverable <span class="hint">(hashed locally, never uploaded)</span></label>
-        <textarea id="c-deliverable" rows="2">ledgerlatch-demo-deliverable-v1</textarea>
-        <label for="c-days" style="margin-top:12px">Deadline (days from now)</label>
-        <input id="c-days" value="7" inputmode="numeric">
-        <button id="c-build" style="margin-top:16px">Preview create transaction</button>
-        <div id="c-out" aria-live="polite"></div>
-      </div>
-      <div class="card">
-        <div class="step">Worker · <span class="pill">UNSIGNED PREVIEW</span></div><h3>Submit-proof preview</h3>
-        <p style="margin-bottom:14px">Builds an unsigned <code>submit_proof</code> transaction XDR
-        against the RPC above — it does not submit proof or release funds. Review it, then sign in
-        your own wallet if you choose.</p>
-        <label for="p-worker">Worker address (G…, transaction source)</label>
-        <input id="p-worker" value="GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676">
-        <label for="p-latch" style="margin-top:12px">Latch ID</label>
-        <input id="p-latch" value="0" inputmode="numeric">
-        <label for="p-milestone" style="margin-top:12px">Milestone index</label>
-        <input id="p-milestone" value="0" inputmode="numeric">
-        <label for="p-deliverable" style="margin-top:12px">Deliverable <span class="hint">(must hash to the commitment)</span></label>
-        <textarea id="p-deliverable" rows="2">ledgerlatch-demo-deliverable-v1</textarea>
-        <button id="p-build" style="margin-top:16px">Preview proof transaction</button>
-        <div id="p-out" aria-live="polite"></div>
-      </div>
-    </div>
-  </section>
-</main>
-
-<footer><div class="wrap cols">
-  <div><p><strong style="color:#fff">LedgerLatch</strong></p>
-  <p>Milestone escrow on Stellar Soroban, tied to proof.</p></div>
-  <div><p>Testnet only. No real funds. The builders are unsigned. No custodian holds funds.
-  This page loads the pinned Stellar JS SDK (17.5.0) from jsDelivr and talks to the RPC URL above;
-  a compromised CDN or RPC could lie to it. It never asks for a wallet seed or keys.</p></div>
-  <div><p>Contract <code>CAMJ7JMQ…DDBP</code> ·
-  <a href="https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP">stellar.expert</a></p>
-  <p>LedgerLatch is a Stellar Hacks testnet build — not audited.</p></div>
-</div></footer>
-
-<script type="module">
-import * as StellarSdk from "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm";
-
-const $ = id => document.getElementById(id);
-const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
-const normEnum = v => Array.isArray(v) ? v[0] : (v && typeof v === "object" && "tag" in v ? v.tag : v);
-// Everything interpolated into innerHTML below is RPC- or user-supplied; escape it.
-const esc = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const DEMO_CONTRACT = "CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP";
-const NATIVE_SAC = "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC";
-const MAX_ENTRIES = 10000; // refuse absurd counts instead of hanging the tab
-const KIND_BYTES = { Checkpoint: 0, Proof: 1, Dispute: 2, Resolution: 3 };
-const fmtAmount = raw => { // exact 7-decimal formatting via BigInt, no float loss
-  const v = BigInt(raw), sign = v < 0n ? "-" : "", a = v < 0n ? -v : v;
-  return `${sign}${a / 10000000n}.${String(a % 10000000n).padStart(7, "0")}`;
-};
-const fmtTime = ts => {
-  const d = new Date(Number(ts) * 1000);
-  return Number.isNaN(d.getTime()) ? `unix ${ts}` : d.toISOString();
-};
-// Option<T> via scValToNative: value, or null/undefined when None.
-const optVal = v => (v === null || v === undefined ? null : v);
-const shortAddr = a => { const s = String(a); return s.length > 13 ? s.slice(0, 6) + "…" + s.slice(-4) : s; };
-const latchLetter = i => i < 26 ? String.fromCharCode(65 + i) : "#" + i;
-const tokenUnit = t => String(t) === NATIVE_SAC ? "XLM" : "token units";
-
-async function sha256Hex(buf) {
-  const digest = await crypto.subtle.digest("SHA-256", buf);
-  return hex(digest);
-}
-async function sha256Text(text) {
-  return sha256Hex(new TextEncoder().encode(text));
-}
-
-async function callView(server, contractId, source, method, ...args) {
-  const account = await server.getAccount(source);
-  const contract = new StellarSdk.Contract(contractId);
-  const tx = new StellarSdk.TransactionBuilder(account, {
-    fee: "100",
-    networkPassphrase: StellarSdk.Networks.TESTNET,
-  }).addOperation(contract.call(method, ...args)).setTimeout(30).build();
-  const sim = await server.simulateTransaction(tx);
-  if (StellarSdk.rpc.Api.isSimulationError(sim)) throw new Error(method + ": " + sim.error);
-  return StellarSdk.scValToNative(sim.result.retval);
-}
-
-async function verify() {
-  const out = $("out");
-  const btn = $("verify");
-  btn.disabled = true;
-  out.innerHTML = "<p class='muted'>Fetching contract state from testnet RPC…</p>";
-  try {
-    const server = new StellarSdk.rpc.Server($("rpc").value.trim());
-    const contractId = $("contract").value.trim();
-    const source = $("source").value.trim();
-    const u64 = n => StellarSdk.nativeToScVal(BigInt(n), { type: "u64" });
-
-    if (!/^C[A-Z2-7]{55}$/.test(contractId)) throw new Error("contract ID must be a 56-char C… strkey");
-    if (!/^G[A-Z2-7]{55}$/.test(source)) throw new Error("source must be a 56-char G… account strkey");
-    const latchCountBig = BigInt(await callView(server, contractId, source, "latch_count"));
-    const receiptCountBig = BigInt(await callView(server, contractId, source, "receipt_count"));
-    if (latchCountBig > MAX_ENTRIES || receiptCountBig > MAX_ENTRIES)
-      throw new Error(`counts too large to verify in-browser (latches=${latchCountBig}, receipts=${receiptCountBig}, cap ${MAX_ENTRIES})`);
-    const latchCount = Number(latchCountBig);
-    const receiptCount = Number(receiptCountBig);
-    const head = hex(await callView(server, contractId, source, "head_hash"));
-
-    const latches = [];
-    for (let i = 0; i < latchCount; i++) {
-      try { latches.push(await callView(server, contractId, source, "get_latch", u64(i))); }
-      catch (e) { throw new Error(`get_latch(${i}) failed (archived?): ${e.message}`); }
-    }
-    const receipts = [];
-    for (let i = 0; i < receiptCount; i++) {
-      try { receipts.push(await callView(server, contractId, source, "get_receipt", u64(i))); }
-      catch (e) { throw new Error(`get_receipt(${i}) failed (archived?): ${e.message}`); }
-    }
-
-    const problems = [];
-    let prev = "00".repeat(32);
-    const rows = [];
-    const chainNodes = [];
-    for (let pos = 0; pos < receipts.length; pos++) {
-      const r = receipts[pos];
-      if (!r) { problems.push(`receipt ${pos}: missing/archived entry`); continue; }
-      if (BigInt(r.index) !== BigInt(pos)) problems.push(`receipt at position ${pos} claims index ${r.index}`);
-      if (BigInt(r.latch_id) >= latchCountBig) problems.push(`receipt ${pos}: latch_id ${r.latch_id} out of range`);
-      const kind = normEnum(r.kind);
-      if (!(kind in KIND_BYTES))
-        problems.push(`receipt ${pos}: unknown kind ${JSON.stringify(kind)}`);
-      const milestoneIndex = optVal(r.milestone_index);
-      const workerBps = optVal(r.worker_bps);
-      if (kind === "Checkpoint" && milestoneIndex !== null)
-        problems.push(`receipt ${pos}: checkpoint carries a milestone index`);
-      if ((kind === "Proof" || kind === "Dispute" || kind === "Resolution") && milestoneIndex === null)
-        problems.push(`receipt ${pos}: ${kind} without a milestone index`);
-      if (kind === "Resolution" && (workerBps === null || workerBps < 0 || workerBps > 10000))
-        problems.push(`receipt ${pos}: resolution worker_bps ${workerBps} out of range`);
-      if (kind !== "Resolution" && workerBps !== null)
-        problems.push(`receipt ${pos}: non-resolution carries worker_bps`);
-      const preimage = new Uint8Array(32 + 8 + 1 + 4 + 4 + 32 + 8);
-      preimage.set(new Uint8Array(r.prev_hash), 0);
-      const dv = new DataView(preimage.buffer);
-      dv.setBigUint64(32, BigInt(r.latch_id));
-      preimage[40] = KIND_BYTES[kind] ?? 0;
-      dv.setUint32(41, milestoneIndex === null ? 0xffffffff : Number(milestoneIndex));
-      dv.setUint32(45, workerBps === null ? 0xffffffff : Number(workerBps));
-      preimage.set(new Uint8Array(r.hash), 49);
-      dv.setBigUint64(81, BigInt(r.timestamp));
-      const recomputed = await sha256Hex(preimage);
-      const receiptHash = hex(r.receipt_hash);
-      if (hex(r.prev_hash) !== prev) problems.push(`receipt ${r.index}: prev_hash does not link to previous receipt`);
-      if (recomputed !== receiptHash) problems.push(`receipt ${r.index}: recomputed hash mismatch`);
-      if (kind === "Proof" && milestoneIndex !== null) {
-        const latch = latches[Number(r.latch_id)];
-        const milestone = latch && latch.milestones[Number(milestoneIndex)];
-        if (!milestone || hex(r.hash) !== hex(milestone.proof_commitment))
-          problems.push(`receipt ${r.index}: proof hash != latch ${r.latch_id} milestone ${milestoneIndex} commitment`);
-      }
-      prev = receiptHash;
-      chainNodes.push(`<div class="node"><div class="diamond ${esc(kind)}"></div>
-        <div class="kind">${esc(String(kind).toLowerCase())}</div>
-        <div class="who">latch ${esc(latchLetter(Number(r.latch_id)))}${milestoneIndex === null ? "" : " · ms " + esc(milestoneIndex)}</div></div>`);
-      rows.push(`<tr><td>${esc(r.index)}</td><td>${esc(r.latch_id)}</td><td>${esc(kind)}</td>
-        <td>${milestoneIndex === null ? "—" : esc(milestoneIndex)}</td>
-        <td>${workerBps === null ? "—" : esc(workerBps)}</td>
-        <td><code>${hex(r.hash)}</code></td><td><code>${receiptHash}</code></td>
-        <td>${esc(fmtTime(r.timestamp))}</td></tr>`);
-    }
-    if (prev !== head)
-      problems.push(receiptCount === 0
-        ? "head_hash != zero hash for empty chain"
-        : "head_hash != last receipt_hash");
-    latches.forEach((l, i) => { if (!l) problems.push(`latch ${i}: missing/archived entry`); });
-    // For the recorded demo contract, also assert the advertised outcome,
-    // not just chain integrity.
-    if (contractId === DEMO_CONTRACT) {
-      const mst = (li, mi) => latches[li] && latches[li].milestones[mi]
-        && normEnum(latches[li].milestones[mi].status);
-      if (latchCount !== 3 || receiptCount !== 5)
-        problems.push(`demo contract: expected 3 latches / 5 receipts, got ${latchCount}/${receiptCount}`);
-      if (mst(0, 0) !== "Released" || mst(0, 1) !== "Released")
-        problems.push(`demo contract: latch A milestones expected Released/Released, got ${mst(0, 0)}/${mst(0, 1)}`);
-      if (mst(1, 0) !== "Refunded") problems.push(`demo contract: latch B expected Refunded, got ${mst(1, 0)}`);
-      if (mst(2, 0) !== "Resolved") problems.push(`demo contract: latch C expected Resolved, got ${mst(2, 0)}`);
-      const DEMO_HEAD = "54b1b5730a3147502e03a469aec7e64b95094d5dcff67e810e4aa254deeea080";
-      if (head !== DEMO_HEAD) problems.push(`demo contract: head ${head} != advertised ${DEMO_HEAD}`);
-    }
-
-    const latchCards = latches.map((l, i) => {
-      if (!l) return `<div class="latch"><h3>Latch ${esc(latchLetter(i))} (id ${i})</h3><p class="muted">missing/archived</p></div>`;
-      const total = l.milestones.reduce((acc, m) => acc + BigInt(m.amount), 0n);
-      const arbiter = optVal(l.arbiter);
-      const headline = l.milestones.length === 1
-        ? normEnum(l.milestones[0].status)
-        : (l.milestones.every(m => normEnum(m.status) === "Released") ? "Released" : "Milestones");
-      const msRows = l.milestones.map((m, mi) => {
-        const st = normEnum(m.status);
-        return `<div class="ms"><span>Milestone ${mi} · ${esc(fmtAmount(m.amount))} ${esc(tokenUnit(l.token))}</span>
-          <span class="status ${esc(st)}">${esc(st)}</span></div>
-          <div class="meta">commitment <code>${esc(hex(m.proof_commitment).slice(0, 16))}…</code> · deadline ${esc(fmtTime(m.deadline))}</div>`;
-      }).join("");
-      return `<div class="latch ${esc(headline)}">
-        <h3>Latch ${esc(latchLetter(i))} — ${esc(headline)} <span class="muted">(id ${i})</span></h3>
-        <div class="total">${esc(fmtAmount(total))} ${esc(tokenUnit(l.token))}</div>
-        <div class="meta">${headline === "Released" ? "paid to the worker" : headline === "Refunded" ? "returned to the funder" : headline === "Resolved" ? "split by the arbiter between worker and funder" : "settles per milestone below"}</div>
-        ${msRows}
-        <div class="meta">funder <code title="${esc(l.funder)}">${esc(shortAddr(l.funder))}</code> ·
-        worker <code title="${esc(l.worker)}">${esc(shortAddr(l.worker))}</code> ·
-        arbiter ${arbiter === null ? "none" : `<code title="${esc(arbiter)}">${esc(shortAddr(arbiter))}</code>`} ·
-        checkpoints ${esc(l.checkpoint_count)}</div></div>`;
-    }).join("");
-
-    out.innerHTML = `
-      <div class="banner ${problems.length ? "bad" : "ok"}">
-        ${problems.length
-          ? "<strong>Verification FAILED:</strong><ul>" + problems.map(p => `<li>${esc(p)}</li>`).join("") + "</ul>"
-          : `<strong>PASS — Chain integrity verified:</strong> ${receiptCount} receipt(s), every link and hash recomputes, head matches${contractId === DEMO_CONTRACT ? ", and latch A milestones Released/Released, latch B Refunded, latch C Resolved as advertised" : ""}.`}
-        <br>Head hash: <code>${esc(head)}</code> <button type="button" class="copybtn" id="copy-head" aria-label="Copy chain head hash">Copy</button>
-      </div>
-      <h3 id="explorer" style="margin:24px 0 4px">Latch explorer (${latchCount})</h3>
-      <div class="latches">${latchCards}</div>
-      <h3 id="receipts" style="margin:24px 0 4px">Receipt chain (${receiptCount})</h3>
-      <div class="chain">${chainNodes.join("")}</div>
-      <div class="tablewrap"><table><caption>Receipts</caption>
-      <tr><th scope="col">#</th><th scope="col">latch</th><th scope="col">kind</th><th scope="col">milestone</th><th scope="col">worker bps</th><th scope="col">submitted hash</th><th scope="col">receipt hash</th><th scope="col">time</th></tr>
-      ${rows.join("")}</table></div>`;
-    const copyBtn = $("copy-head");
-    if (copyBtn) copyBtn.onclick = () => navigator.clipboard && navigator.clipboard.writeText(head).then(() => { copyBtn.textContent = "Copied"; });
-  } catch (e) {
-    out.innerHTML = `<div class="banner bad"><strong>Error (nothing verified):</strong> ${esc(e.message)}</div>`;
-  } finally {
-    btn.disabled = false;
-  }
-}
-
-$("verify").onclick = verify;
-$("hero-verify").onclick = () => { document.getElementById("verify").scrollIntoView({ behavior: "smooth" }); verify(); };
-verify(); // read-only auto-verify on load so judges see the live state immediately
-
-// --- Wallet detection (read-only; signing is deliberately not wired) ---
-(function detectWallet() {
-  const el = $("wallet-status");
-  const api = window.freighterApi || window.freighter || null;
-  if (api) {
-    el.innerHTML = "<strong>Freighter detected.</strong> This build still does not sign or submit: " +
-      "use the unsigned previews below and sign in your own wallet tooling after reviewing them. " +
-      "Testnet only — check your wallet network before signing anything.";
-  } else {
-    el.innerHTML = "<strong>No Freighter wallet detected — read-only demo mode.</strong> " +
-      "The verifier and explorer above need no wallet. The builders below produce unsigned " +
-      "previews only; nothing is signed or submitted from this page.";
-  }
-})();
-
-// --- Unsigned builders (never submit) ---
-const parseXlmToStroops = s => {
-  const m = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(s).trim());
-  if (!m) throw new Error("amount must be a decimal with at most 7 places");
-  return BigInt(m[1]) * 10000000n + BigInt((m[2] || "").padEnd(7, "0"));
-};
-
-$("c-build").onclick = async () => {
-  const out = $("c-out");
-  try {
-    const worker = $("c-worker").value.trim();
-    if (!/^G[A-Z2-7]{55}$/.test(worker)) throw new Error("worker must be a 56-char G… account strkey");
-    const token = $("c-token").value.trim();
-    if (!/^C[A-Z2-7]{55}$/.test(token)) throw new Error("token must be a 56-char C… SAC strkey");
-    const stroops = parseXlmToStroops($("c-amount").value);
-    if (stroops <= 0n) throw new Error("amount must be positive");
-    const days = Number($("c-days").value);
-    if (!Number.isFinite(days) || days <= 0) throw new Error("deadline days must be positive");
-    const commitment = await sha256Text($("c-deliverable").value);
-    const deadline = Math.floor(Date.now() / 1000) + Math.round(days * 86400);
-    const preview = {
-      unsigned_preview_only: true,
-      network: "Stellar testnet",
-      contract: $("contract").value.trim(),
-      method: "create_latch",
-      args: {
-        funder: "<your funder address — signs in wallet>",
-        worker,
-        token: token + (token === NATIVE_SAC ? " (native XLM SAC)" : " (custom SAC — e.g. testnet USDC; funder needs the asset + trustline)"),
-        amount_stroops: stroops.toString(),
-        amount_units_7dec: fmtAmount(stroops),
-        proof_commitment_sha256: commitment,
-        deadline_unix: deadline,
-        deadline_iso: new Date(deadline * 1000).toISOString(),
-        arbiter: null,
-      },
-      note: "Not signed, not submitted. Share the deliverable text/hash agreement with the worker before funding.",
-    };
-    out.innerHTML = `<div class="banner warn"><strong>Unsigned preview — nothing sent.</strong></div><pre>${esc(JSON.stringify(preview, null, 2))}</pre>`;
-  } catch (e) {
-    out.innerHTML = `<div class="banner bad"><strong>Preview failed:</strong> ${esc(e.message)}</div>`;
-  }
-};
-
-$("p-build").onclick = async () => {
-  const out = $("p-out");
-  const btn = $("p-build");
-  btn.disabled = true;
-  try {
-    const worker = $("p-worker").value.trim();
-    if (!/^G[A-Z2-7]{55}$/.test(worker)) throw new Error("worker must be a 56-char G… account strkey");
-    const latchId = BigInt($("p-latch").value.trim());
-    const milestone = Number($("p-milestone").value.trim());
-    if (latchId < 0n || !Number.isInteger(milestone) || milestone < 0)
-      throw new Error("latch ID and milestone index must be non-negative integers");
-    const contractId = $("contract").value.trim();
-    if (!/^C[A-Z2-7]{55}$/.test(contractId)) throw new Error("contract ID must be a 56-char C… strkey");
-    const proofHashHex = await sha256Text($("p-deliverable").value);
-    const proofHash = Uint8Array.from(proofHashHex.match(/../g).map(h => parseInt(h, 16)));
-    const server = new StellarSdk.rpc.Server($("rpc").value.trim());
-    const account = await server.getAccount(worker);
-    const contract = new StellarSdk.Contract(contractId);
-    const tx = new StellarSdk.TransactionBuilder(account, {
-      fee: "100000",
-      networkPassphrase: StellarSdk.Networks.TESTNET,
-    }).addOperation(contract.call(
-      "submit_proof",
-      StellarSdk.nativeToScVal(worker, { type: "address" }),
-      StellarSdk.nativeToScVal(latchId, { type: "u64" }),
-      StellarSdk.nativeToScVal(milestone, { type: "u32" }),
-      StellarSdk.nativeToScVal(proofHash, { type: "bytes" }),
-    )).setTimeout(300).build();
-    out.innerHTML = `<div class="banner warn"><strong>Unsigned XDR — not signed, not submitted.</strong>
-      Proof hash <code>${esc(proofHashHex)}</code>. The contract will reject it if it does not match
-      the milestone commitment. Simulate/sign in your own wallet tooling (testnet) if you choose.</div>
-      <pre>${esc(tx.toXDR())}</pre>`;
-  } catch (e) {
-    out.innerHTML = `<div class="banner bad"><strong>XDR build failed (nothing sent):</strong> ${esc(e.message)}</div>`;
-  } finally {
-    btn.disabled = false;
-  }
-};
-</script>
-</body>
+  </body>
 </html>

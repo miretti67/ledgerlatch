@@ -45,17 +45,21 @@ fn hash_of(env: &Env, data: &[u8]) -> BytesN<32> {
         .into()
 }
 
+fn commit(env: &Env, inner: &BytesN<32>) -> BytesN<32> {
+    hash_of(env, &inner.to_array())
+}
+
 fn balance(s: &Setup, who: &Address) -> i128 {
     token::Client::new(&s.env, &s.token).balance(who)
 }
 
-fn create(s: &Setup, commitment: &BytesN<32>, deadline: u64) -> u64 {
+fn create(s: &Setup, inner: &BytesN<32>, deadline: u64) -> u64 {
     s.client.create_latch(
         &s.funder,
         &s.worker,
         &s.token,
         &AMOUNT,
-        commitment,
+        &commit(&s.env, inner),
         &deadline,
         &None,
     )
@@ -63,7 +67,7 @@ fn create(s: &Setup, commitment: &BytesN<32>, deadline: u64) -> u64 {
 
 fn create_with_arbiter(
     s: &Setup,
-    commitment: &BytesN<32>,
+    inner: &BytesN<32>,
     deadline: u64,
     arbiter: &Address,
 ) -> u64 {
@@ -72,16 +76,16 @@ fn create_with_arbiter(
         &s.worker,
         &s.token,
         &AMOUNT,
-        commitment,
+        &commit(&s.env, inner),
         &deadline,
         &Some(arbiter.clone()),
     )
 }
 
-fn spec(amount: i128, commitment: BytesN<32>, deadline: u64) -> MilestoneSpec {
+fn spec(env: &Env, amount: i128, inner: BytesN<32>, deadline: u64) -> MilestoneSpec {
     MilestoneSpec {
         amount,
-        proof_commitment: commitment,
+        proof_commitment: commit(env, &inner),
         deadline,
     }
 }
@@ -112,6 +116,7 @@ fn recompute_with_bps(env: &Env, r: &Receipt, bps: Option<u32>) -> BytesN<32> {
         ReceiptKind::Proof => 1u8,
         ReceiptKind::Dispute => 2u8,
         ReceiptKind::Resolution => 3u8,
+        ReceiptKind::Timeout => 4u8,
     });
     preimage.append(&Bytes::from_slice(
         env,
@@ -129,8 +134,8 @@ fn recompute_with_bps(env: &Env, r: &Receipt, bps: Option<u32>) -> BytesN<32> {
 #[test]
 fn create_locks_funds_and_stores_latch() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"final deliverable v1");
-    let id = create(&s, &commitment, START + 3600);
+    let inner = hash_of(&s.env, b"final deliverable v1");
+    let id = create(&s, &inner, START + 3600);
 
     assert_eq!(id, 0);
     assert_eq!(s.client.latch_count(), 1);
@@ -147,7 +152,7 @@ fn create_locks_funds_and_stores_latch() {
     assert_eq!(latch.milestones.len(), 1);
     let m = latch.milestones.get(0).unwrap();
     assert_eq!(m.amount, AMOUNT);
-    assert_eq!(m.proof_commitment, commitment);
+    assert_eq!(m.proof_commitment, commit(&s.env, &inner));
     assert_eq!(m.deadline, START + 3600);
     assert_eq!(m.status, MilestoneStatus::Open);
 }
@@ -155,10 +160,10 @@ fn create_locks_funds_and_stores_latch() {
 #[test]
 fn happy_path_prove_then_release_pays_worker() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"final deliverable v1");
-    let id = create(&s, &commitment, START + 3600);
+    let inner = hash_of(&s.env, b"final deliverable v1");
+    let id = create(&s, &inner, START + 3600);
 
-    let head = s.client.submit_proof(&s.worker, &id, &0, &commitment);
+    let head = s.client.submit_proof(&s.worker, &id, &0, &inner);
     assert_eq!(mstatus(&s, id, 0), MilestoneStatus::Proven);
     assert_eq!(s.client.head_hash(), head);
     assert_eq!(s.client.receipt_count(), 1);
@@ -170,10 +175,47 @@ fn happy_path_prove_then_release_pays_worker() {
 }
 
 #[test]
+fn public_commitment_is_not_a_valid_reveal() {
+    let s = setup();
+    let inner = hash_of(&s.env, b"unpublished draft");
+    let id = create(&s, &inner, START + 60);
+    let copied = s.client.get_latch(&id).unwrap().milestones.get(0).unwrap().proof_commitment;
+    let head = s.client.head_hash();
+    assert_eq!(
+        s.client.try_submit_proof(&s.worker, &id, &0, &copied),
+        Err(Ok(Error::WrongProof))
+    );
+    assert_eq!(s.client.receipt_count(), 0);
+    assert_eq!(s.client.head_hash(), head);
+    assert_eq!(mstatus(&s, id, 0), MilestoneStatus::Open);
+    assert_eq!(s.client.try_release(&id), Err(Ok(Error::NotProven)));
+    assert_eq!(balance(&s, &s.client.address), AMOUNT);
+    s.env.ledger().set_timestamp(START + 61);
+    assert_eq!(s.client.refund(&id), AMOUNT);
+}
+
+#[test]
+fn reveal_matches_binary_vector_and_receipt_records_inner_digest() {
+    let s = setup();
+    // Independent SHA-256 test vector over binary bytes, including NUL.
+    let inner = hash_of(&s.env, &[0, 255, 128, 1]);
+    let outer = BytesN::from_array(&s.env, &[244, 246, 51, 202, 157, 228, 206, 77, 167, 239, 11, 56, 139, 249, 214, 250, 248, 78, 146, 109, 160, 82, 124, 72, 10, 139, 27, 72, 205, 4, 72, 189]);
+    let id = s.client.create_latch(
+        &s.funder, &s.worker, &s.token, &AMOUNT, &outer, &(START + 60), &None,
+    );
+    s.client.submit_proof(&s.worker, &id, &0, &inner);
+    let receipt = s.client.get_receipt(&0).unwrap();
+    assert_eq!(receipt.hash, inner);
+    assert_ne!(receipt.hash, outer);
+    assert_eq!(commit(&s.env, &receipt.hash), outer);
+    assert_eq!(s.client.release(&id), AMOUNT);
+}
+
+#[test]
 fn wrong_hash_is_rejected_and_records_nothing() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"final deliverable v1");
-    let id = create(&s, &commitment, START + 3600);
+    let inner = hash_of(&s.env, b"final deliverable v1");
+    let id = create(&s, &inner, START + 3600);
 
     let wrong = hash_of(&s.env, b"some other file");
     let res = s.client.try_submit_proof(&s.worker, &id, &0, &wrong);
@@ -187,9 +229,9 @@ fn wrong_hash_is_rejected_and_records_nothing() {
 #[test]
 fn double_release_is_rejected() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
-    let id = create(&s, &commitment, START + 3600);
-    s.client.submit_proof(&s.worker, &id, &0, &commitment);
+    let inner = hash_of(&s.env, b"deliverable");
+    let id = create(&s, &inner, START + 3600);
+    s.client.submit_proof(&s.worker, &id, &0, &inner);
     s.client.release(&id);
 
     assert_eq!(s.client.try_release(&id), Err(Ok(Error::AlreadyFinal)));
@@ -200,8 +242,8 @@ fn double_release_is_rejected() {
 #[test]
 fn refund_after_deadline_without_proof() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"never delivered");
-    let id = create(&s, &commitment, START + 3600);
+    let inner = hash_of(&s.env, b"never delivered");
+    let id = create(&s, &inner, START + 3600);
 
     // Too early.
     assert_eq!(
@@ -212,7 +254,7 @@ fn refund_after_deadline_without_proof() {
     s.env.ledger().set_timestamp(START + 3601);
     // Late proof no longer counts.
     assert_eq!(
-        s.client.try_submit_proof(&s.worker, &id, &0, &commitment),
+        s.client.try_submit_proof(&s.worker, &id, &0, &inner),
         Err(Ok(Error::DeadlinePassed))
     );
 
@@ -227,9 +269,9 @@ fn refund_after_deadline_without_proof() {
 #[test]
 fn proven_latch_cannot_be_refunded() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
-    let id = create(&s, &commitment, START + 3600);
-    s.client.submit_proof(&s.worker, &id, &0, &commitment);
+    let inner = hash_of(&s.env, b"deliverable");
+    let id = create(&s, &inner, START + 3600);
+    s.client.submit_proof(&s.worker, &id, &0, &inner);
 
     s.env.ledger().set_timestamp(START + 7200); // past deadline
     assert_eq!(
@@ -244,8 +286,8 @@ fn proven_latch_cannot_be_refunded() {
 #[test]
 fn receipt_chain_links_and_recomputes() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"final deliverable v1");
-    let id = create(&s, &commitment, START + 3600);
+    let inner = hash_of(&s.env, b"final deliverable v1");
+    let id = create(&s, &inner, START + 3600);
 
     let cp1 = hash_of(&s.env, b"checkpoint: draft");
     let cp2 = hash_of(&s.env, b"checkpoint: revision");
@@ -253,7 +295,7 @@ fn receipt_chain_links_and_recomputes() {
     s.env.ledger().set_timestamp(START + 60);
     s.client.submit_checkpoint(&s.worker, &id, &cp2);
     s.env.ledger().set_timestamp(START + 120);
-    let head = s.client.submit_proof(&s.worker, &id, &0, &commitment);
+    let head = s.client.submit_proof(&s.worker, &id, &0, &inner);
 
     assert_eq!(s.client.receipt_count(), 3);
     assert_eq!(s.client.head_hash(), head);
@@ -272,7 +314,7 @@ fn receipt_chain_links_and_recomputes() {
     assert_eq!(r2.kind, ReceiptKind::Proof);
     assert_eq!(r2.milestone_index, Some(0));
     assert_eq!(r2.worker_bps, None);
-    assert_eq!(r2.hash, commitment);
+    assert_eq!(r2.hash, inner);
 
     for r in [&r0, &r1, &r2] {
         assert_eq!(recompute(&s.env, r), r.receipt_hash);
@@ -282,8 +324,8 @@ fn receipt_chain_links_and_recomputes() {
 #[test]
 fn checkpoint_alone_does_not_unlock_release() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
-    let id = create(&s, &commitment, START + 3600);
+    let inner = hash_of(&s.env, b"deliverable");
+    let id = create(&s, &inner, START + 3600);
     s.client
         .submit_checkpoint(&s.worker, &id, &hash_of(&s.env, b"wip"));
     assert_eq!(s.client.try_release(&id), Err(Ok(Error::NotProven)));
@@ -293,16 +335,16 @@ fn checkpoint_alone_does_not_unlock_release() {
 #[test]
 fn only_named_worker_can_submit() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
-    let id = create(&s, &commitment, START + 3600);
+    let inner = hash_of(&s.env, b"deliverable");
+    let id = create(&s, &inner, START + 3600);
     let impostor = Address::generate(&s.env);
     assert_eq!(
-        s.client.try_submit_proof(&impostor, &id, &0, &commitment),
+        s.client.try_submit_proof(&impostor, &id, &0, &inner),
         Err(Ok(Error::NotWorker))
     );
     assert_eq!(
         s.client
-            .try_submit_checkpoint(&impostor, &id, &commitment),
+            .try_submit_checkpoint(&impostor, &id, &inner),
         Err(Ok(Error::NotWorker))
     );
 }
@@ -310,14 +352,14 @@ fn only_named_worker_can_submit() {
 #[test]
 fn invalid_create_params_rejected() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
+    let inner = hash_of(&s.env, b"deliverable");
     assert_eq!(
         s.client.try_create_latch(
             &s.funder,
             &s.worker,
             &s.token,
             &0,
-            &commitment,
+            &commit(&s.env, &inner),
             &(START + 3600),
             &None
         ),
@@ -329,7 +371,7 @@ fn invalid_create_params_rejected() {
             &s.worker,
             &s.token,
             &AMOUNT,
-            &commitment,
+            &inner,
             &START, // deadline not in the future
             &None
         ),
@@ -341,8 +383,8 @@ fn invalid_create_params_rejected() {
 #[test]
 fn deadline_boundary_is_inclusive_for_proof() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
-    let id = create(&s, &commitment, START + 3600);
+    let inner = hash_of(&s.env, b"deliverable");
+    let id = create(&s, &inner, START + 3600);
 
     // Exactly at the deadline: refund is not yet open, proof still counts.
     s.env.ledger().set_timestamp(START + 3600);
@@ -350,7 +392,7 @@ fn deadline_boundary_is_inclusive_for_proof() {
         s.client.try_refund(&id),
         Err(Ok(Error::DeadlineNotReached))
     );
-    s.client.submit_proof(&s.worker, &id, &0, &commitment);
+    s.client.submit_proof(&s.worker, &id, &0, &inner);
     assert_eq!(mstatus(&s, id, 0), MilestoneStatus::Proven);
 }
 
@@ -367,14 +409,14 @@ fn authorization_is_actually_required() {
     // setup() mocks all auths; clear them to prove require_auth bites.
     // Auth failure is a host error, not a contract Error variant.
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
+    let inner = hash_of(&s.env, b"deliverable");
     s.env.mock_auths(&[]);
     let res = s.client.try_create_latch(
         &s.funder,
         &s.worker,
         &s.token,
         &AMOUNT,
-        &commitment,
+        &commit(&s.env, &inner),
         &(START + 3600),
         &None,
     );
@@ -383,9 +425,9 @@ fn authorization_is_actually_required() {
 
     // Positive control + unauthenticated proof submission.
     s.env.mock_all_auths();
-    let id = create(&s, &commitment, START + 3600);
+    let id = create(&s, &inner, START + 3600);
     s.env.mock_auths(&[]);
-    let res = s.client.try_submit_proof(&s.worker, &id, &0, &commitment);
+    let res = s.client.try_submit_proof(&s.worker, &id, &0, &inner);
     assert!(res.is_err(), "unauthenticated proof must fail: {res:?}");
     assert_eq!(s.client.receipt_count(), 0);
     assert_eq!(mstatus(&s, id, 0), MilestoneStatus::Open);
@@ -394,14 +436,14 @@ fn authorization_is_actually_required() {
 #[test]
 fn failed_funding_leaves_no_partial_latch() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
+    let inner = hash_of(&s.env, b"deliverable");
     let broke = Address::generate(&s.env); // zero balance
     let res = s.client.try_create_latch(
         &broke,
         &s.worker,
         &s.token,
         &AMOUNT,
-        &commitment,
+        &commit(&s.env, &inner),
         &(START + 3600),
         &None,
     );
@@ -444,13 +486,13 @@ fn receipt_chain_is_global_across_latches() {
 #[test]
 fn second_proof_and_post_final_work_are_rejected() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
-    let id = create(&s, &commitment, START + 3600);
-    let head = s.client.submit_proof(&s.worker, &id, &0, &commitment);
+    let inner = hash_of(&s.env, b"deliverable");
+    let id = create(&s, &inner, START + 3600);
+    let head = s.client.submit_proof(&s.worker, &id, &0, &inner);
 
     // Duplicate proof rejected; no open milestone left for checkpoints.
     assert_eq!(
-        s.client.try_submit_proof(&s.worker, &id, &0, &commitment),
+        s.client.try_submit_proof(&s.worker, &id, &0, &inner),
         Err(Ok(Error::ProofAlreadySubmitted))
     );
     assert_eq!(
@@ -464,7 +506,7 @@ fn second_proof_and_post_final_work_are_rejected() {
     // After release, the receipt log is closed for this latch.
     s.client.release(&id);
     assert_eq!(
-        s.client.try_submit_proof(&s.worker, &id, &0, &commitment),
+        s.client.try_submit_proof(&s.worker, &id, &0, &inner),
         Err(Ok(Error::AlreadyFinal))
     );
     assert_eq!(
@@ -479,8 +521,8 @@ fn second_proof_and_post_final_work_are_rejected() {
 #[test]
 fn no_work_after_refund_and_checkpoint_deadline_boundary() {
     let s = setup();
-    let commitment = hash_of(&s.env, b"never delivered");
-    let id = create(&s, &commitment, START + 3600);
+    let inner = hash_of(&s.env, b"never delivered");
+    let id = create(&s, &inner, START + 3600);
 
     // Checkpoint exactly at the deadline counts; one second later it does not.
     s.env.ledger().set_timestamp(START + 3600);
@@ -500,7 +542,7 @@ fn no_work_after_refund_and_checkpoint_deadline_boundary() {
 
     s.client.refund(&id);
     assert_eq!(
-        s.client.try_submit_proof(&s.worker, &id, &0, &commitment),
+        s.client.try_submit_proof(&s.worker, &id, &0, &inner),
         Err(Ok(Error::AlreadyFinal))
     );
     assert_eq!(
@@ -519,14 +561,14 @@ fn empty_chain_views_and_negative_amount() {
     assert_eq!(s.client.head_hash(), BytesN::from_array(&s.env, &[0u8; 32]));
     assert!(s.client.get_receipt(&0).is_none());
 
-    let commitment = hash_of(&s.env, b"deliverable");
+    let inner = hash_of(&s.env, b"deliverable");
     assert_eq!(
         s.client.try_create_latch(
             &s.funder,
             &s.worker,
             &s.token,
             &-AMOUNT,
-            &commitment,
+            &commit(&s.env, &inner),
             &(START + 3600),
             &None
         ),
@@ -539,7 +581,7 @@ fn empty_chain_views_and_negative_amount() {
 fn lifecycle_events_are_emitted_once_and_not_on_failure() {
     use soroban_sdk::testutils::Events as _;
     let s = setup();
-    let commitment = hash_of(&s.env, b"deliverable");
+    let inner = hash_of(&s.env, b"deliverable");
     // Count only this contract's events (the token SAC emits its own).
     let ours = |s: &Setup| {
         s.env
@@ -552,7 +594,7 @@ fn lifecycle_events_are_emitted_once_and_not_on_failure() {
 
     // events().all() reports the LAST invocation only (empty if it failed),
     // so each assertion is per-call, not cumulative.
-    let id = create(&s, &commitment, START + 3600);
+    let id = create(&s, &inner, START + 3600);
     assert_eq!(ours(&s), 1); // Created
 
     // Failed calls emit nothing from this contract.
@@ -566,7 +608,7 @@ fn lifecycle_events_are_emitted_once_and_not_on_failure() {
     s.client
         .submit_checkpoint(&s.worker, &id, &hash_of(&s.env, b"wip"));
     assert_eq!(ours(&s), 1); // Checkpoint
-    s.client.submit_proof(&s.worker, &id, &0, &commitment);
+    s.client.submit_proof(&s.worker, &id, &0, &inner);
     assert_eq!(ours(&s), 1); // Proven
     s.client.release(&id);
     assert_eq!(ours(&s), 1); // Released
@@ -582,8 +624,8 @@ fn milestone_create_locks_total_and_stores_specs() {
     let arbiter = Address::generate(&s.env);
     let specs = vec![
         &s.env,
-        spec(60_000_000, c0.clone(), START + 3600),
-        spec(40_000_000, c1.clone(), START + 7200),
+        spec(&s.env, 60_000_000, c0.clone(), START + 3600),
+        spec(&s.env, 40_000_000, c1.clone(), START + 7200),
     ];
     let id = s.client.create_milestone_latch(
         &s.funder,
@@ -600,8 +642,8 @@ fn milestone_create_locks_total_and_stores_specs() {
     let m1 = latch.milestones.get(1).unwrap();
     assert_eq!((m0.amount, m0.deadline), (60_000_000, START + 3600));
     assert_eq!((m1.amount, m1.deadline), (40_000_000, START + 7200));
-    assert_eq!(m0.proof_commitment, c0);
-    assert_eq!(m1.proof_commitment, c1);
+    assert_eq!(m0.proof_commitment, commit(&s.env, &c0));
+    assert_eq!(m1.proof_commitment, commit(&s.env, &c1));
 }
 
 #[test]
@@ -619,7 +661,7 @@ fn invalid_milestone_specs_rejected() {
     );
     let mut eleven = Vec::new(&s.env);
     for i in 0..11u64 {
-        eleven.push_back(spec(1_000_000, c.clone(), START + 3600 + i));
+        eleven.push_back(spec(&s.env, 1_000_000, c.clone(), START + 3600 + i));
     }
     assert_eq!(
         try_specs(eleven),
@@ -629,8 +671,8 @@ fn invalid_milestone_specs_rejected() {
     assert_eq!(
         try_specs(vec![
             &s.env,
-            spec(AMOUNT, c.clone(), START + 3600),
-            spec(0, c.clone(), START + 7200),
+            spec(&s.env, AMOUNT, c.clone(), START + 3600),
+            spec(&s.env, 0, c.clone(), START + 7200),
         ]),
         Err(Ok(Error::InvalidAmount))
     );
@@ -638,8 +680,8 @@ fn invalid_milestone_specs_rejected() {
     assert_eq!(
         try_specs(vec![
             &s.env,
-            spec(AMOUNT, c.clone(), START + 3600),
-            spec(AMOUNT, c.clone(), START),
+            spec(&s.env, AMOUNT, c.clone(), START + 3600),
+            spec(&s.env, AMOUNT, c.clone(), START),
         ]),
         Err(Ok(Error::InvalidDeadline))
     );
@@ -647,8 +689,8 @@ fn invalid_milestone_specs_rejected() {
     assert_eq!(
         try_specs(vec![
             &s.env,
-            spec(AMOUNT, c.clone(), START + 7200),
-            spec(AMOUNT, c.clone(), START + 3600),
+            spec(&s.env, AMOUNT, c.clone(), START + 7200),
+            spec(&s.env, AMOUNT, c.clone(), START + 3600),
         ]),
         Err(Ok(Error::DeadlinesNotIncreasing))
     );
@@ -656,8 +698,8 @@ fn invalid_milestone_specs_rejected() {
     assert_eq!(
         try_specs(vec![
             &s.env,
-            spec(i128::MAX / 2 + 1, c.clone(), START + 3600),
-            spec(i128::MAX / 2 + 1, c.clone(), START + 7200),
+            spec(&s.env, i128::MAX / 2 + 1, c.clone(), START + 3600),
+            spec(&s.env, i128::MAX / 2 + 1, c.clone(), START + 7200),
         ]),
         Err(Ok(Error::Overflow))
     );
@@ -671,7 +713,7 @@ fn max_milestones_accepted() {
     let c = hash_of(&s.env, b"deliverable");
     let mut specs = Vec::new(&s.env);
     for i in 0..10u64 {
-        specs.push_back(spec(1_000_000, c.clone(), START + 3600 + i));
+        specs.push_back(spec(&s.env, 1_000_000, c.clone(), START + 3600 + i));
     }
     let id =
         s.client
@@ -691,7 +733,7 @@ fn invalid_parties_rejected() {
             &s.funder,
             &s.token,
             &AMOUNT,
-            &c,
+            &commit(&s.env, &c),
             &(START + 3600),
             &None
         ),
@@ -705,7 +747,7 @@ fn invalid_parties_rejected() {
                 &s.worker,
                 &s.token,
                 &AMOUNT,
-                &c,
+                &commit(&s.env, &c),
                 &(START + 3600),
                 &Some(bad_arbiter.clone())
             ),
@@ -722,8 +764,8 @@ fn partial_release_pays_only_proven_milestones() {
     let c1 = hash_of(&s.env, b"milestone 1");
     let specs = vec![
         &s.env,
-        spec(60_000_000, c0.clone(), START + 3600),
-        spec(40_000_000, c1.clone(), START + 7200),
+        spec(&s.env, 60_000_000, c0.clone(), START + 3600),
+        spec(&s.env, 40_000_000, c1.clone(), START + 7200),
     ];
     let id =
         s.client
@@ -753,8 +795,8 @@ fn partial_refund_only_expired_open_leaves_proven() {
     let c1 = hash_of(&s.env, b"milestone 1");
     let specs = vec![
         &s.env,
-        spec(60_000_000, c0.clone(), START + 3600),
-        spec(40_000_000, c1.clone(), START + 7200),
+        spec(&s.env, 60_000_000, c0.clone(), START + 3600),
+        spec(&s.env, 40_000_000, c1.clone(), START + 7200),
     ];
     let id =
         s.client
@@ -1018,7 +1060,7 @@ fn large_amount_split_does_not_overflow() {
         &s.worker,
         &s.token,
         &huge,
-        &c,
+        &commit(&s.env, &c),
         &(START + 3600),
         &Some(arbiter.clone()),
     );
@@ -1093,7 +1135,7 @@ fn fee_on_transfer_funding_is_rejected_and_rolled_back() {
         &s.worker,
         &fee_token,
         &AMOUNT,
-        &c,
+        &commit(&s.env, &c),
         &(START + 3600),
         &None,
     );
@@ -1162,9 +1204,9 @@ fn mixed_disputed_expired_and_proven_milestones_settle_independently() {
     let arbiter = Address::generate(&s.env);
     let specs = vec![
         &s.env,
-        spec(30_000_000, c0.clone(), START + 3600),
-        spec(30_000_000, c1.clone(), START + 3600),
-        spec(40_000_000, c2.clone(), START + 7200),
+        spec(&s.env, 30_000_000, c0.clone(), START + 3600),
+        spec(&s.env, 30_000_000, c1.clone(), START + 3600),
+        spec(&s.env, 40_000_000, c2.clone(), START + 7200),
     ];
     let id = s.client.create_milestone_latch(
         &s.funder,
@@ -1211,7 +1253,7 @@ fn tiny_amount_split_rounds_down_to_zero_worker_share() {
         &s.worker,
         &s.token,
         &3,
-        &c,
+        &commit(&s.env, &c),
         &(START + 3600),
         &Some(arbiter.clone()),
     );
@@ -1261,9 +1303,9 @@ fn equal_milestone_deadlines_accepted() {
     let c = hash_of(&s.env, b"deliverable");
     let specs = vec![
         &s.env,
-        spec(30_000_000, c.clone(), START + 3600),
-        spec(30_000_000, c.clone(), START + 3600),
-        spec(40_000_000, c.clone(), START + 3600),
+        spec(&s.env, 30_000_000, c.clone(), START + 3600),
+        spec(&s.env, 30_000_000, c.clone(), START + 3600),
+        spec(&s.env, 40_000_000, c.clone(), START + 3600),
     ];
     let id = s
         .client
@@ -1296,7 +1338,7 @@ fn split_conservation_matrix() {
                 &s.worker,
                 &s.token,
                 &amount,
-                &c,
+                &commit(&s.env, &c),
                 &(START + 3600),
                 &Some(arbiter.clone()),
             );
@@ -1364,8 +1406,8 @@ fn repeat_refund_after_partial_refund_moves_nothing() {
     let c = hash_of(&s.env, b"deliverable");
     let specs = vec![
         &s.env,
-        spec(60_000_000, c.clone(), START + 3600),
-        spec(40_000_000, c.clone(), START + 7200),
+        spec(&s.env, 60_000_000, c.clone(), START + 3600),
+        spec(&s.env, 40_000_000, c.clone(), START + 7200),
     ];
     let id = s
         .client
@@ -1382,4 +1424,102 @@ fn repeat_refund_after_partial_refund_moves_nothing() {
     assert_eq!(s.client.receipt_count(), receipts);
     assert_eq!(s.client.head_hash(), head);
     assert_eq!(mstatus(&s, id, 1), MilestoneStatus::Open);
+}
+
+#[test]
+fn timeout_boundary_preserves_funds_and_rejects_late_ruling() {
+    let s = setup();
+    let arb = Address::generate(&s.env);
+    let h = hash_of(&s.env, b"evidence");
+    let id = create_with_arbiter(&s, &h, START + 60, &arb);
+    s.env.ledger().set_timestamp(START + 51);
+    s.client.raise_dispute(&s.worker, &id, &0, &h);
+    let at = START + 51 + 604_800;
+    let m = s.client.get_latch(&id).unwrap().milestones.get(0).unwrap();
+    assert_eq!(m.resolve_by, Some(at));
+    s.env.ledger().set_timestamp(at - 1);
+    assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::RefereeWindowOpen)));
+    assert_eq!(balance(&s, &s.client.address), AMOUNT);
+    s.env.ledger().set_timestamp(at);
+    assert_eq!(s.client.try_resolve_dispute(&arb, &id, &0, &8000, &h), Err(Ok(Error::RefereeWindowClosed)));
+    assert_eq!(s.client.receipt_count(), 1);
+    assert_eq!(s.client.timeout_dispute(&id, &0), (AMOUNT / 2, AMOUNT / 2));
+    assert!(s.env.auths().is_empty());
+    assert_eq!(balance(&s, &s.worker), AMOUNT / 2);
+    assert_eq!(balance(&s, &s.funder), 10 * AMOUNT - AMOUNT / 2);
+    assert_eq!(balance(&s, &s.client.address), 0);
+    let r = s.client.get_receipt(&1).unwrap();
+    assert_eq!(r.kind, ReceiptKind::Timeout);
+    assert_eq!(r.worker_bps, Some(5000));
+    assert_eq!(r.hash, hash_of(&s.env, b"LedgerLatch/timeout/v1"));
+    assert_eq!(recompute(&s.env, &r), s.client.head_hash());
+    assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::AlreadyFinal)));
+    assert_eq!(s.client.try_resolve_dispute(&arb, &id, &0, &0, &h), Err(Ok(Error::AlreadyFinal)));
+    assert_eq!(s.client.receipt_count(), 2);
+}
+
+#[test]
+fn timely_referee_ruling_excludes_timeout() {
+    let s = setup();
+    let arb = Address::generate(&s.env);
+    let h = hash_of(&s.env, b"ruling");
+    let id = create_with_arbiter(&s, &h, START + 60, &arb);
+    s.client.raise_dispute(&s.funder, &id, &0, &h);
+    s.env.ledger().set_timestamp(START + 604_799);
+    assert_eq!(s.client.resolve_dispute(&arb, &id, &0, &7000, &h), (70_000_000,30_000_000));
+    s.env.ledger().set_timestamp(START + 604_801);
+    assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::AlreadyFinal)));
+    assert_eq!(s.client.get_receipt(&1).unwrap().kind, ReceiptKind::Resolution);
+}
+
+#[test]
+fn timeout_is_per_milestone_and_rounds_remaining_stroop_to_payer() {
+    let s = setup();
+    let arb = Address::generate(&s.env);
+    let h = hash_of(&s.env, b"a");
+    let specs = vec![&s.env, spec(&s.env, 5, h.clone(), START + 60),
+        spec(&s.env, 8, hash_of(&s.env, b"b"), START + 60)];
+    let id = s.client.create_milestone_latch(&s.funder, &s.worker, &s.token, &specs, &Some(arb));
+    assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::NotDisputed)));
+    s.client.raise_dispute(&s.funder, &id, &0, &h);
+    s.env.ledger().set_timestamp(START + 30);
+    s.client.raise_dispute(&s.worker, &id, &1, &h);
+    s.env.ledger().set_timestamp(START + 604_810);
+    assert_eq!(s.client.timeout_dispute(&id, &0), (2,3));
+    assert_eq!(s.client.try_timeout_dispute(&id, &1), Err(Ok(Error::RefereeWindowOpen)));
+    assert_eq!(balance(&s, &s.client.address), 8);
+    s.env.ledger().set_timestamp(START + 604_830);
+    assert_eq!(s.client.timeout_dispute(&id, &1), (4,4));
+    assert_eq!(balance(&s, &s.worker), 6);
+    assert_eq!(balance(&s, &s.funder), AMOUNT * 10 - 6);
+}
+
+#[test]
+fn timeout_never_applies_to_proven_or_expired_open_milestones() {
+    let s = setup();
+    let h = hash_of(&s.env, b"file");
+    let a = create(&s, &h, START + 12);
+    let b = create(&s, &h, START + 12);
+    s.client.submit_proof(&s.worker, &a, &0, &h);
+    s.env.ledger().set_timestamp(START + 700_000);
+    for id in [a,b] {
+        assert_eq!(s.client.try_timeout_dispute(&id, &0), Err(Ok(Error::NotDisputed)));
+    }
+    assert_eq!(s.client.release(&a), AMOUNT);
+    assert_eq!(s.client.refund(&b), AMOUNT);
+}
+
+#[test]
+fn terms_digest_survives_payment_and_is_optional() {
+    let s = setup();
+    let h = hash_of(&s.env, b"file");
+    let terms = hash_of(&s.env, b"terms v1");
+    let specs = vec![&s.env, spec(&s.env, AMOUNT, h.clone(), START + 60)];
+    let id = s.client.create_with_terms(&s.funder, &s.worker, &s.token, &specs, &None, &terms);
+    assert_eq!(s.client.try_submit_proof(&s.worker, &id, &0, &terms), Err(Ok(Error::WrongProof)));
+    s.client.submit_proof(&s.worker, &id, &0, &h);
+    s.client.release(&id);
+    assert_eq!(s.client.get_latch(&id).unwrap().terms_hash, Some(terms));
+    let plain = create(&s, &h, START + 60);
+    assert_eq!(s.client.get_latch(&plain).unwrap().terms_hash, None);
 }

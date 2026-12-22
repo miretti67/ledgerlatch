@@ -70,7 +70,7 @@
                   "i128": "100000000"
                 },
                 {
-                  "bytes": "3372e57e0c35ad58cf8a376691b92e6cacce205470fccb9c9cac86fce9a52949"
+                  "bytes": "963f9bd879f7f970b2a024c09da31a51b75493aadc1260e4a749d77763d4e006"
                 },
                 {
                   "u64": "1700003600"
@@ -282,8 +282,14 @@
                                 "symbol": "proof_commitment"
                               },
                               "val": {
-                                "bytes": "3372e57e0c35ad58cf8a376691b92e6cacce205470fccb9c9cac86fce9a52949"
+                                "bytes": "963f9bd879f7f970b2a024c09da31a51b75493aadc1260e4a749d77763d4e006"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -301,6 +307,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {

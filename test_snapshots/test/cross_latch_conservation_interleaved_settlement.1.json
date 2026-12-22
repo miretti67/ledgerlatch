@@ -70,7 +70,7 @@
                   "i128": "100000000"
                 },
                 {
-                  "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                  "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
                 },
                 {
                   "u64": "1700003600"
@@ -126,7 +126,7 @@
                   "i128": "100000000"
                 },
                 {
-                  "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                  "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
                 },
                 {
                   "u64": "1700003600"
@@ -182,7 +182,7 @@
                   "i128": "100000000"
                 },
                 {
-                  "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                  "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
                 },
                 {
                   "u64": "1700007200"
@@ -566,8 +566,14 @@
                                 "symbol": "proof_commitment"
                               },
                               "val": {
-                                "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                                "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -585,6 +591,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {
@@ -689,8 +701,14 @@
                                 "symbol": "proof_commitment"
                               },
                               "val": {
-                                "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                                "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -708,6 +726,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {
@@ -814,7 +838,15 @@
                                 "symbol": "proof_commitment"
                               },
                               "val": {
-                                "bytes": "52b17ce40d15aaf61d2c4658048e50797ef60a077f1d0dbaf1b9d8dff3dc9461"
+                                "bytes": "23b351b9b38a2e9b0f7c6493abdfec69239df14e3e8ed589c7324223d1da061d"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": {
+                                "u64": "1700604800"
                               }
                             },
                             {
@@ -833,6 +865,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {

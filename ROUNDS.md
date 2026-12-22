@@ -128,9 +128,9 @@ locally with the contract ID prefilled.
 Goal: judge-facing quality beyond the v1 polish — real milestones and an
 arbiter path, without breaking the live demo. Unlike rounds 1–5 this
 **did redeploy**: new testnet contract
-`CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP`, full demo
+`superseded deployment`, full demo
 lifecycle rerun live (partial milestone release, refund, 70/30 dispute
-split; 5 receipts, head `54b1b573…a080`). Tests **19 → 38**, all passing.
+split; 5 receipts, head `previous demo head`). Tests **19 → 38**, all passing.
 Stellar CLI 30.1.0 (official release tarball) installed to `~/.local/bin`
 to build the WASM (`soroban-sdk` 30 refuses plain `cargo build`).
 
@@ -196,7 +196,7 @@ cross-file contract ID/head/counts consistent; UI preimage offsets correct,
 escaping complete. Applied:
 
 1. UI demo assertion now also compares the head against the advertised
-   `54b1b573…a080`, not just counts/statuses.
+   `previous demo head`, not just counts/statuses.
 2. Demo latch-B deadline widened 75s → 90s for rerun robustness on a slow
    testnet (recorded run used 75s; code change only).
 
@@ -236,7 +236,7 @@ version. Repo snapshot NOT pushed (hold); GitHub head remains 3e07382.
 Owner: "Still improve" + "Codex does design for everything" — Hugo's
 graphics superseded entirely. Hold: no repo push, no BUIDL edits, no
 uploads. Contract **not redeployed** (no bug found); demo contract
-`CAMJ7JMQ…DDBP`, head `54b1b573…a080` unchanged, live state re-read via
+`superseded deployment`, head `previous demo head` unchanged, live state re-read via
 RPC simulation (3 latches / 5 receipts / head matches). Tests **38 → 42**.
 
 ## Round 10 — market / hosting / USDC (docs)
@@ -305,3 +305,18 @@ headless Chrome — CDN/RPC blocked by this VM's proxy in headless (same
 network-approval limit as round 9); chain state verified independently
 via Python RPC simulation instead. Screenshots/assets for owner review in
 `stellar/assets/codex-*` (outside repo). GitHub head remains 3e07382.
+
+
+## Double-hash commitment review
+
+This deployment supersedes earlier demo references. The public commitment
+is SHA-256 of the raw 32-byte digest. The worker reveals the inner digest,
+which is logged. Copying the public value fails. Delivery and quality stay
+off-chain. 44 tests passed including a binary vector and a copied commitment.
+The earlier recording remains in commit dd8cb0e. The following deployment replaces it.
+
+## Release candidate · timeout and agent job
+
+C6 Release, double-hash reveal, seven-day dispute timeout, optional terms digest.
+Verified testnet contract `CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC`. The SDK payer/worker job extends
+the five-receipt run to six, head `40eac454ff1654164e3aad5bc0338cff5a73d638409c8e943474f407cffc889b`. 49 Rust tests passed.

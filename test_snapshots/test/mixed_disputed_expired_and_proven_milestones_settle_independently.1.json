@@ -91,7 +91,7 @@
                             "symbol": "proof_commitment"
                           },
                           "val": {
-                            "bytes": "866cd8a23a2b1e8bea8efa84f00e3ef1d955e6771940396a691167f9936962b5"
+                            "bytes": "0f3ef03b58650a9b3152091ead4eebedbe19890f952d9520ba4c8c341fe1ca42"
                           }
                         }
                       ]
@@ -119,7 +119,7 @@
                             "symbol": "proof_commitment"
                           },
                           "val": {
-                            "bytes": "d8072c0f21f072585ab797062435ee1d862e43e0f48863a00adbddd264ffcbd6"
+                            "bytes": "9e60c2bb16435d5af420abdc990ddd566db86a25e01941dc630c64996a62bb2c"
                           }
                         }
                       ]
@@ -147,7 +147,7 @@
                             "symbol": "proof_commitment"
                           },
                           "val": {
-                            "bytes": "222c7ca2d56976c9606691c718eb40c6e4ff5d8a9a291768a9dd5626435347d4"
+                            "bytes": "da38d7926d701535868248945dbceb6d1d471972629015bbcc0026410d9a2561"
                           }
                         }
                       ]
@@ -495,7 +495,15 @@
                                 "symbol": "proof_commitment"
                               },
                               "val": {
-                                "bytes": "866cd8a23a2b1e8bea8efa84f00e3ef1d955e6771940396a691167f9936962b5"
+                                "bytes": "0f3ef03b58650a9b3152091ead4eebedbe19890f952d9520ba4c8c341fe1ca42"
+                              }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": {
+                                "u64": "1700604800"
                               }
                             },
                             {
@@ -535,8 +543,14 @@
                                 "symbol": "proof_commitment"
                               },
                               "val": {
-                                "bytes": "d8072c0f21f072585ab797062435ee1d862e43e0f48863a00adbddd264ffcbd6"
+                                "bytes": "9e60c2bb16435d5af420abdc990ddd566db86a25e01941dc630c64996a62bb2c"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -575,8 +589,14 @@
                                 "symbol": "proof_commitment"
                               },
                               "val": {
-                                "bytes": "222c7ca2d56976c9606691c718eb40c6e4ff5d8a9a291768a9dd5626435347d4"
+                                "bytes": "da38d7926d701535868248945dbceb6d1d471972629015bbcc0026410d9a2561"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -594,6 +614,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {

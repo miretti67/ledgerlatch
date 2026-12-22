@@ -34,6 +34,7 @@ from stellar_sdk import (
     xdr,
 )
 from stellar_sdk.exceptions import AccountNotFoundException
+from verify_demo import verify
 
 RPC_URL = "https://soroban-testnet.stellar.org"
 PASSPHRASE = Network.TESTNET_NETWORK_PASSPHRASE
@@ -49,6 +50,11 @@ results = {}
 
 def sha(text: str) -> bytes:
     return hashlib.sha256(text.encode()).digest()
+
+
+def commitment(inner: bytes) -> bytes:
+    """Public commitment. The raw inner digest stays off-chain until reveal."""
+    return hashlib.sha256(inner).digest()
 
 
 def load_or_create_keys():
@@ -119,6 +125,17 @@ def native_balance(public_key: str) -> str:
     return "0"
 
 
+def preflight(tx):
+    """Only retry read-only simulation when the public testnet RPC is busy."""
+    for attempt in range(5):
+        sim = server.simulate_transaction(tx)
+        if not sim.error:
+            return sim
+        if "queue full" not in sim.error.lower() or attempt == 4:
+            raise RuntimeError(f"Simulation failed: {sim.error}")
+        time.sleep(2 ** attempt)
+
+
 def submit(label: str, source: Keypair, build_op) -> object:
     """Build, simulate/prepare, sign, send, poll; return native return value."""
     account = server.load_account(source.public_key)
@@ -128,7 +145,15 @@ def submit(label: str, source: Keypair, build_op) -> object:
     )
     build_op(tx)
     tx = tx.build()
-    tx = server.prepare_transaction(tx)
+    tx = server.prepare_transaction(tx, preflight(tx))
+    # Protocol 23+ permits the resource fee in a fee-bump envelope.
+    # Testnet rent for a WASM upload can exceed the inner uint32 fee.
+    if tx.transaction.fee > 0xFFFF_FFFF:
+        tx.transaction.fee = 0
+        tx.sign(source)
+        tx = TransactionBuilder.build_fee_bump_transaction(
+            source.public_key, 100, tx, PASSPHRASE
+        )
     tx.sign(source)
     sent = server.send_transaction(tx)
     if sent.status.value == "ERROR":
@@ -194,6 +219,8 @@ def main():
             "Use --out <other-file> for a rerun, or --force to replace it."
         )
 
+    if server.get_network().passphrase != PASSPHRASE:
+        raise RuntimeError("Expected Stellar testnet")
     funder, worker, arbiter = load_or_create_keys()
     print(f"funder={funder.public_key}\nworker={worker.public_key}\n"
           f"arbiter={arbiter.public_key}")
@@ -232,10 +259,10 @@ def main():
     print(f"contract={contract_id}")
 
     now = ledger_now()
-    commit_a0 = sha("ledgerlatch demo milestone 0: draft deliverable v1")
-    commit_a1 = sha("ledgerlatch demo milestone 1: final deliverable v1")
-    commit_b = sha("ledgerlatch demo deliverable that never arrives")
-    commit_c = sha("ledgerlatch demo disputed deliverable")
+    inner_a0 = sha("ledgerlatch demo milestone 0: draft deliverable v1")
+    inner_a1 = sha("ledgerlatch demo milestone 1: final deliverable v1")
+    inner_b = sha("ledgerlatch demo deliverable that never arrives")
+    inner_c = sha("ledgerlatch demo disputed deliverable")
     checkpoint = sha("ledgerlatch demo checkpoint: draft ready")
     evidence = sha("ledgerlatch demo dispute evidence: partial delivery")
     ruling = sha("ledgerlatch demo ruling: 70 percent delivered")
@@ -246,8 +273,8 @@ def main():
         [scval.to_address(funder.public_key), scval.to_address(worker.public_key),
          scval.to_address(xlm_sac),
          scval.to_vec([
-             milestone_spec(60_000_000, commit_a0, now + 3600),
-             milestone_spec(40_000_000, commit_a1, now + 7200),
+             milestone_spec(60_000_000, commitment(inner_a0), now + 3600),
+             milestone_spec(40_000_000, commitment(inner_a1), now + 7200),
          ]),
          scval.to_void()],  # arbiter: None
     )
@@ -257,7 +284,7 @@ def main():
         "create_b", funder, contract_id, "create_latch",
         [scval.to_address(funder.public_key), scval.to_address(worker.public_key),
          scval.to_address(xlm_sac), scval.to_int128(50_000_000),
-         scval.to_bytes(commit_b), scval.to_uint64(deadline_b),
+         scval.to_bytes(commitment(inner_b)), scval.to_uint64(deadline_b),
          scval.to_void()],
     )
     # Latch C: single milestone with an arbiter, will be disputed + split.
@@ -265,7 +292,7 @@ def main():
         "create_c", funder, contract_id, "create_latch",
         [scval.to_address(funder.public_key), scval.to_address(worker.public_key),
          scval.to_address(xlm_sac), scval.to_int128(30_000_000),
-         scval.to_bytes(commit_c), scval.to_uint64(ledger_now() + 3600),
+         scval.to_bytes(commitment(inner_c)), scval.to_uint64(ledger_now() + 3600),
          scval.to_address(arbiter.public_key)],  # arbiter: Some(...)
     )
 
@@ -274,14 +301,14 @@ def main():
             scval.to_bytes(checkpoint)])
     invoke("proof_a0", worker, contract_id, "submit_proof",
            [scval.to_address(worker.public_key), scval.to_uint64(latch_a),
-            scval.to_uint32(0), scval.to_bytes(commit_a0)])
+            scval.to_uint32(0), scval.to_bytes(inner_a0)])
     invoke("release_a_partial", funder, contract_id, "release",
            [scval.to_uint64(latch_a)])
     print(f"worker balance after partial release: "
           f"{native_balance(worker.public_key)} XLM")
     invoke("proof_a1", worker, contract_id, "submit_proof",
            [scval.to_address(worker.public_key), scval.to_uint64(latch_a),
-            scval.to_uint32(1), scval.to_bytes(commit_a1)])
+            scval.to_uint32(1), scval.to_bytes(inner_a1)])
     invoke("release_a_final", funder, contract_id, "release",
            [scval.to_uint64(latch_a)])
 
@@ -316,9 +343,7 @@ def main():
             .set_timeout(30)
             .build()
         )
-        sim = server.simulate_transaction(tx)
-        if sim.error:
-            raise RuntimeError(f"view {fn} simulation failed: {sim.error}")
+        sim = preflight(tx)
         return scval.to_native(xdr.SCVal.from_xdr(sim.results[0].xdr))
 
     state = {
@@ -328,6 +353,15 @@ def main():
         "receipt_count": view("receipt_count", []),
         "head_hash": view("head_hash", []).hex(),
     }
+    receipts = [to_jsonable(view("get_receipt", [scval.to_uint64(i)]))
+                for i in range(state["receipt_count"])]
+    if len(receipts) != 5:
+        raise RuntimeError("unexpected receipt count")
+    for i, inner in enumerate((inner_a0, inner_a1)):
+        stored = state["latch_a"]["milestones"][i]["proof_commitment"]
+        if receipts[i + 1]["hash"] != inner.hex() or commitment(inner).hex() != stored:
+            raise RuntimeError(f"incorrect proof receipt for milestone {i}")
+    state["receipts"] = receipts
     print("final state:", json.dumps(state, indent=2))
 
     out = {
@@ -340,6 +374,7 @@ def main():
         "transactions": results,
         "final_state": state,
     }
+    print("Verified receipt head", verify(out))
     with open(args.out, "w") as f:
         json.dump(out, f, indent=2)
     print(f"wrote {args.out}")

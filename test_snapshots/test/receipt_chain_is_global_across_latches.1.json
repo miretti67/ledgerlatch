@@ -70,7 +70,7 @@
                   "i128": "100000000"
                 },
                 {
-                  "bytes": "7527121cf1314d6ad91824b4332bdbcfec7b0ecad2a3364540f09126385d62db"
+                  "bytes": "099475b787234e8cfd66d27a602a94384d5346460ff8e45578812079a0cca522"
                 },
                 {
                   "u64": "1700003600"
@@ -126,7 +126,7 @@
                   "i128": "100000000"
                 },
                 {
-                  "bytes": "0c18100a8c901739448686627a9b5799620cbeb70e8de995e64e9136d2b97937"
+                  "bytes": "87f5e2c5ac7778cac3694ae4cca5084d24265e6196e992ec5fd8deed440f9ed2"
                 },
                 {
                   "u64": "1700003600"
@@ -452,8 +452,14 @@
                                 "symbol": "proof_commitment"
                               },
                               "val": {
-                                "bytes": "7527121cf1314d6ad91824b4332bdbcfec7b0ecad2a3364540f09126385d62db"
+                                "bytes": "099475b787234e8cfd66d27a602a94384d5346460ff8e45578812079a0cca522"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -471,6 +477,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {
@@ -575,8 +587,14 @@
                                 "symbol": "proof_commitment"
                               },
                               "val": {
-                                "bytes": "0c18100a8c901739448686627a9b5799620cbeb70e8de995e64e9136d2b97937"
+                                "bytes": "87f5e2c5ac7778cac3694ae4cca5084d24265e6196e992ec5fd8deed440f9ed2"
                               }
+                            },
+                            {
+                              "key": {
+                                "symbol": "resolve_by"
+                              },
+                              "val": "void"
                             },
                             {
                               "key": {
@@ -594,6 +612,12 @@
                         }
                       ]
                     }
+                  },
+                  {
+                    "key": {
+                      "symbol": "terms_hash"
+                    },
+                    "val": "void"
                   },
                   {
                     "key": {
