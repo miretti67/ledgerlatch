@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="920" height="340" viewBox="0 0 920 340" font-family="system-ui, sans-serif">
-  <rect width="920" height="340" fill="#ffffff"/>
-  <text x="460" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">LedgerLatch — proof-hash milestone escrow (Soroban)</text>
+  <rect width="920" height="340" fill="#F6F7F8"/>
+  <text x="460" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#161A20">LedgerLatch — proof-hash milestone escrow (Soroban)</text>
 
-  <g font-size="13" fill="#111">
-    <rect x="20" y="70" width="150" height="64" rx="8" fill="#e8f0fe" stroke="#4a6fa5"/>
+  <g font-size="13" fill="#161A20">
+    <rect x="20" y="70" width="150" height="64" rx="8" fill="#FFFFFF" stroke="#D9DEE4"/>
     <text x="95" y="97" text-anchor="middle" font-weight="bold">Funder</text>
     <text x="95" y="116" text-anchor="middle">locks milestones</text>
 
-    <rect x="20" y="210" width="150" height="64" rx="8" fill="#e6f4ea" stroke="#3a7d4a"/>
+    <rect x="20" y="210" width="150" height="64" rx="8" fill="#FFFFFF" stroke="#146C43"/>
     <text x="95" y="237" text-anchor="middle" font-weight="bold">Worker</text>
     <text x="95" y="256" text-anchor="middle">checkpoints + proof</text>
 
-    <rect x="330" y="120" width="260" height="110" rx="10" fill="#fff7e0" stroke="#b58900"/>
+    <rect x="330" y="120" width="260" height="110" rx="10" fill="#FFFFFF" stroke="#161A20"/>
     <text x="460" y="148" text-anchor="middle" font-weight="bold">LedgerLatch contract</text>
     <text x="460" y="170" text-anchor="middle">1–10 milestones · proof-hash commitment</text>
     <text x="460" y="190" text-anchor="middle">deadline · optional arbiter</text>
@@ -21,7 +21,7 @@
     <text x="460" y="285" text-anchor="middle" font-weight="bold">Hash-chained receipt log</text>
     <text x="460" y="303" text-anchor="middle">checkpoint · proof · dispute · resolution</text>
 
-    <rect x="750" y="60" width="150" height="56" rx="8" fill="#e6f4ea" stroke="#3a7d4a"/>
+    <rect x="750" y="60" width="150" height="56" rx="8" fill="#FFFFFF" stroke="#146C43"/>
     <text x="825" y="84" text-anchor="middle" font-weight="bold">Release</text>
     <text x="825" y="102" text-anchor="middle">proven → worker</text>
 
@@ -29,7 +29,7 @@
     <text x="825" y="164" text-anchor="middle" font-weight="bold">Refund</text>
     <text x="825" y="182" text-anchor="middle">expired → funder</text>
 
-    <rect x="750" y="220" width="150" height="56" rx="8" fill="#fff7e0" stroke="#b58900"/>
+    <rect x="750" y="220" width="150" height="56" rx="8" fill="#FFFFFF" stroke="#161A20"/>
     <text x="825" y="244" text-anchor="middle" font-weight="bold">Arbiter split</text>
     <text x="825" y="262" text-anchor="middle">disputed → bps split</text>
   </g>

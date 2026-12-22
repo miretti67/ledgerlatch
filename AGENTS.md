@@ -8,11 +8,13 @@ proof-hash receipt chain. Testnet only; no real funds.
 1. `JUDGE-GUIDE.md` — 2-minute verification: deployed contract
    `CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP`, expected
    verifier banner and chain head hash.
-2. `cargo test` — 38 unit tests (Rust ≥ 1.91, host target; no Stellar CLI
+2. `cargo test` — 42 unit tests (Rust ≥ 1.91, host target; no Stellar CLI
    needed for tests).
 3. Verifier UI: `python3 -m http.server -d ui 8080`, open
    http://localhost:8080, click **Fetch state & verify chain** (read-only
-   RPC simulation, no wallet).
+   RPC simulation, no wallet). Single static file, subpath-safe; GitHub
+   Pages hosting steps are in README "Host the verifier" (publish root,
+   page serves at `/ui/`).
 
 ## Run the demo
 
@@ -29,7 +31,7 @@ It refuses to overwrite the recorded `demo-output.json` without `--force`.
 
 ## Layout
 
-- `src/lib.rs` — contract; `src/test.rs` — 38 tests.
+- `src/lib.rs` — contract; `src/test.rs` — 42 tests.
 - `demo.py` / `demo-output.json` — recorded testnet lifecycle + tx hashes.
 - `ui/index.html` — single-file receipt-chain verifier.
 - `README.md` — design, market fit, honest limits. `ROUNDS.md` — review

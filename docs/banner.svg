@@ -1,0 +1,60 @@
+<svg width="1600" height="900" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-label="LedgerLatch banner">
+<rect width="1600" height="900" fill="#F6F7F8"/>
+<g transform="translate(112,80) scale(1.75)">
+<path d="M8 4h16a2 2 0 0 1 2 2v20l-3-2-3 2-4-2-4 2-3-2-3 2V6a2 2 0 0 1 2-2z" fill="#FFFFFF" stroke="#161A20" stroke-width="1.6"/>
+<path d="M12 8.5v13" stroke="#161A20" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="8.5" r="1.9" fill="#161A20"/><circle cx="12" cy="15" r="1.9" fill="#FFFFFF" stroke="#161A20" stroke-width="1.4"/><circle cx="12" cy="21.5" r="1.9" fill="#161A20"/><path d="M16.5 8.5h6M16.5 15h6M16.5 21.5h6" stroke="#161A20" stroke-width="1.1" stroke-linecap="round"/></g>
+<text x="184" y="121" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="32" font-weight="650" fill="#161A20">LedgerLatch</text>
+<text x="112" y="260" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="64" font-weight="650" letter-spacing="-1.5" fill="#161A20">Payment follows</text>
+<text x="112" y="328" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="64" font-weight="650" letter-spacing="-1.5" fill="#161A20">verifiable proof.</text>
+<text x="112" y="400" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="22" fill="#56616D">Milestone escrow on Stellar. Each proof and decision</text>
+<text x="112" y="432" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="22" fill="#56616D">is recorded in a SHA-256 hash-chained receipt log.</text>
+<rect x="112" y="478" width="360" height="44" rx="22" fill="#FFFFFF" stroke="#D9DEE4"/>
+<circle cx="140" cy="500" r="6" fill="#146C43"/>
+<text x="158" y="506" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="15" letter-spacing="1" fill="#161A20">TESTNET DEMO - NO REAL FUNDS</text>
+<g font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<text x="112" y="640" font-size="34" font-weight="700" fill="#161A20">3</text>
+<text x="112" y="670" font-size="16" fill="#56616D">demo escrows</text>
+<line x1="300" y1="612" x2="300" y2="672" stroke="#D9DEE4"/>
+<text x="332" y="640" font-size="34" font-weight="700" fill="#161A20">5</text>
+<text x="332" y="670" font-size="16" fill="#56616D">chained receipts</text>
+<line x1="540" y1="612" x2="540" y2="672" stroke="#D9DEE4"/>
+<text x="572" y="640" font-size="34" font-weight="700" fill="#161A20">42/42</text>
+<text x="572" y="670" font-size="16" fill="#56616D">unit tests</text>
+</g>
+<text x="112" y="770" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19" fill="#56616D">Released 10 XLM to the worker - Refunded 5 XLM to the funder -</text>
+<text x="112" y="800" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19" fill="#56616D">Resolved 2.1 / 0.9 XLM by the arbiter. No custodian.</text>
+<rect x="900" y="140" width="588" height="620" rx="16" fill="#FFFFFF" stroke="#D9DEE4"/>
+<text x="932" y="196" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="21" font-weight="650" fill="#161A20">Receipt chain</text>
+<text x="1456" y="196" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="14" fill="#56616D">DEMO STATE</text>
+<line x1="932" y1="220" x2="1456" y2="220" stroke="#D9DEE4"/>
+
+<line x1="960" y1="314" x2="960" y2="372" stroke="#D9DEE4" stroke-width="2"/>
+<circle cx="960" cy="314" r="13" fill="#FFFFFF" stroke="#161A20" stroke-width="2"/>
+<text x="960" y="319" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="14" fill="#161A20">0</text>
+<text x="992" y="310" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="21" font-weight="600" fill="#161A20">checkpoint</text>
+<text x="992" y="336" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#56616D">Latch A</text>
+<line x1="960" y1="386" x2="960" y2="444" stroke="#D9DEE4" stroke-width="2"/>
+<circle cx="960" cy="386" r="13" fill="#FFFFFF" stroke="#146C43" stroke-width="2"/>
+<text x="960" y="391" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="14" fill="#161A20">1</text>
+<text x="992" y="382" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="21" font-weight="600" fill="#161A20">proof</text>
+<text x="992" y="408" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#56616D">Latch A - milestone 0</text>
+<line x1="960" y1="458" x2="960" y2="516" stroke="#D9DEE4" stroke-width="2"/>
+<circle cx="960" cy="458" r="13" fill="#FFFFFF" stroke="#146C43" stroke-width="2"/>
+<text x="960" y="463" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="14" fill="#161A20">2</text>
+<text x="992" y="454" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="21" font-weight="600" fill="#161A20">proof</text>
+<text x="992" y="480" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#56616D">Latch A - milestone 1</text>
+<line x1="960" y1="530" x2="960" y2="588" stroke="#D9DEE4" stroke-width="2"/>
+<circle cx="960" cy="530" r="13" fill="#FFFFFF" stroke="#B42318" stroke-width="2"/>
+<text x="960" y="535" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="14" fill="#161A20">3</text>
+<text x="992" y="526" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="21" font-weight="600" fill="#161A20">dispute</text>
+<text x="992" y="552" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#56616D">Latch C</text>
+<line x1="960" y1="602" x2="960" y2="660" stroke="#D9DEE4" stroke-width="2"/>
+<circle cx="960" cy="602" r="13" fill="#FFFFFF" stroke="#6D3BC0" stroke-width="2"/>
+<text x="960" y="607" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="14" fill="#161A20">4</text>
+<text x="992" y="598" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="21" font-weight="600" fill="#161A20">resolution</text>
+<text x="992" y="624" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#56616D">Latch C - 7000 bps worker</text>
+<line x1="932" y1="680" x2="1456" y2="680" stroke="#D9DEE4"/>
+<text x="932" y="716" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="16" fill="#56616D">Chain head</text>
+<text x="1456" y="716" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="17" fill="#161A20">54b1b573...a080</text>
+<text x="900" y="800" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="14" fill="#56616D">Contract CAMJ7JMQ...DDBP - Stellar Soroban - testnet</text>
+</svg>

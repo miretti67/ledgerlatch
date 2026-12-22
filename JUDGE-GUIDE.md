@@ -27,6 +27,14 @@ machine-readable record (tx hashes + final state): `demo-output.json`.
 python3 -m http.server -d ui 8080   # then open http://localhost:8080
 ```
 
+The page is a single static file with no build step and works from any
+subpath; once the maintainer enables GitHub Pages (Settings → Pages →
+Deploy from a branch → `/(root)`), the same page is live at
+`https://<owner>.github.io/<repository>/ui/` with nothing to copy.
+Until that step is done there is no hosted link — use the local serve
+above. Opening via `file://` is unreliable (CDN module + `crypto.subtle`
+secure-context rules).
+
 The contract ID is prefilled. Click **Fetch state & verify chain**. The page
 reads latch/receipt state via Soroban RPC simulation (read-only) and
 recomputes every link in your browser:
@@ -34,7 +42,7 @@ recomputes every link in your browser:
 
 **Expected result, verbatim banner:**
 
-> Chain integrity verified: 5 receipt(s)… latch A milestones
+> PASS — Chain integrity verified: 5 receipt(s)… latch A milestones
 > Released/Released, latch B Refunded, latch C Resolved as advertised
 
 **Expected chain head hash:**
@@ -48,7 +56,7 @@ Prerequisites: Rust ≥ 1.91 (tests run on host), Stellar CLI ≥ 30 only for
 building the wasm / rerunning the demo.
 
 ```bash
-cargo test                  # 38 unit tests, expect 38 passed / 0 failed
+cargo test                  # 42 unit tests, expect 42 passed / 0 failed
 rustup target add wasm32v1-none
 stellar contract build      # -> target/wasm32v1-none/release/ledgerlatch.wasm
 pip install -r requirements.txt
@@ -66,10 +74,10 @@ checkpoint cap, mixed disputed+expired+proven settlement. See
 
 | Criterion | What to look at |
 |---|---|
-| **Working product (30)** | Live testnet contract above; all three settlement paths (partial release, refund, arbiter dispute split) executed with recorded tx hashes; verifier UI recomputes the chain from RPC in-browser; `cargo test` 38/38; CI badge in README; demo script reruns the whole lifecycle on a fresh contract. |
+| **Working product (30)** | Live testnet contract above; all three settlement paths (partial release, refund, arbiter dispute split) executed with recorded tx hashes; verifier UI recomputes the chain from RPC in-browser; `cargo test` 42/42; CI badge in README; demo script reruns the whole lifecycle on a fresh contract. |
 | **Innovation (25)** | Release is tied to an objective **proof-hash commitment**, not a custodian or an "approve" click: anyone can trigger payout of proven milestones, so earned payment can't be held hostage. Every checkpoint/proof/dispute/resolution — including the dispute split's milestone index and bps — is bound into one global hash-chained receipt log, so history can't be rewritten or reordered. |
-| **Market fit (25)** | Freelance and agent/human work marketplaces where deliverables are machine-checkable (code, data, reports, signed releases). See README "Market fit": who pays, why proof-hash escrow beats trust/multisig, and the honest limits (no users yet, testnet only). |
-| **Code quality (20)** | 38 adversarial tests incl. unmocked-auth and fee-on-transfer rollback; overflow-safe bps math; balance-delta funding check; storage TTL handling with permissionless bumps; events for indexers; MIT `LICENSE`; CI on every push/PR; `ROUNDS.md` documents the review rounds and what was accepted/rejected. |
+| **Market fit (25)** | First-user hypothesis: a small agency paying a freelance automation developer $180 + $120 milestones against agreed-file hashes; agent/human work marketplaces where deliverables are machine-checkable. README "Market fit" has the comparison table (StellarPay Guard invoices, x402 guardrail cluster, multisig, platform escrow), an illustrative ~1%-of-release pricing sketch (nothing live), and honest limits (no users yet, testnet only). |
+| **Code quality (20)** | 42 adversarial tests incl. unmocked-auth and fee-on-transfer rollback; overflow-safe bps math; balance-delta funding check; storage TTL handling with permissionless bumps; events for indexers; MIT `LICENSE`; CI on every push/PR; `ROUNDS.md` documents the review rounds and what was accepted/rejected. |
 
 ## Honest limits (also in README)
 
@@ -77,7 +85,10 @@ checkpoint cap, mixed disputed+expired+proven settlement. See
   it does not judge subjective quality. The arbiter path covers partial
   delivery, and an arbiter is a trusted party by definition.
 - Testnet only, unaudited, no users yet. The demo escrows native XLM; the
-  contract accepts any Stellar Asset Contract token (e.g. USDC), but no
-  stablecoin latch is recorded in this submission.
-- The verifier UI is read-only — there is no wallet UI for creating a latch
-  yet; creation is via the contract interface / demo script.
+  contract accepts any Stellar Asset Contract token, and README
+  "Tokens / USDC" spells out the testnet-USDC route (trustline, derive the
+  testnet SAC address, 7-decimal units) — but no stablecoin latch is
+  recorded, and the XLM demo does not prove the USDC trustline/funding flow.
+- The verifier UI is read-only with unsigned create/proof previews — there
+  is no signing wallet UI for creating a latch yet; creation is via the
+  contract interface / demo script.

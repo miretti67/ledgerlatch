@@ -19,7 +19,7 @@ milestones Released/Released, latch B Refunded, latch C Resolved as
 advertised"*, head hash `54b1b573…a080`. The contract is also on
 [stellar.expert](https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCIDSVUSZFWTPSWTP2VTZ4DHBF5DTFOQNW2DDBP),
 the recorded run (tx hashes + structured final state) is in
-`demo-output.json`, and `cargo test` runs **38 passing tests**.
+`demo-output.json`, and `cargo test` runs **42 passing tests**.
 
 The recorded demo exercises every settlement path live on testnet:
 **A** two milestones (6 + 4 XLM) — checkpoint → prove milestone 0 →
@@ -83,7 +83,7 @@ browser.
   worker, token, total, milestone count, has-arbiter), `checkpoint`,
   `proven`, `released`/`refunded` (amount + settled milestone indices),
   `dispute_raised`, `dispute_resolved` (bps + both amounts).
-- `src/test.rs` — 38 unit tests: create/lock (all stored fields),
+- `src/test.rs` — 42 unit tests: create/lock (all stored fields),
   prove→release, wrong-hash rejection, double-release rejection, refund
   after deadline, proven milestone cannot be refunded, receipt-chain
   linkage + independent hash recomputation, checkpoint doesn't unlock,
@@ -99,7 +99,11 @@ browser.
   dispute split exactness (70/30, bps 0/10000, tiny-amount rounding,
   huge-amount overflow safety), dispute auth/timing/freeze rules, mixed
   disputed+expired+proven settlement, fee-on-transfer funding rejected
-  and rolled back (mock fee token), checkpoint cap, TTL bump.
+  and rolled back (mock fee token), checkpoint cap, TTL bump — plus round-11 adversarial additions: equal
+  milestone deadlines, a deterministic split-conservation matrix
+  (5 amounts × 5 bps values, floor + exact sum every time), cross-latch
+  conservation under interleaved release/refund/resolution on one pooled
+  balance, and repeat-refund-after-partial moving nothing.
 - `demo.py` — scripted end-to-end run on testnet (Python `stellar-sdk`,
   pinned in `requirements.txt`): friendbot-funded funder, worker, and
   arbiter; deploy; latch A (2 milestones, partial then final release),
@@ -139,7 +143,7 @@ Prerequisites: Rust ≥ 1.91 with the `wasm32v1-none` target and Stellar CLI
 
 ```bash
 rustup target add wasm32v1-none
-cargo test                 # 38 unit tests
+cargo test                 # 42 unit tests
 stellar contract build     # -> target/wasm32v1-none/release/ledgerlatch.wasm
 pip install -r requirements.txt && python3 demo.py --out demo-output.local.json   # fresh testnet lifecycle
 # verifier: serve ui/ statically (or open the file) and click verify
@@ -177,46 +181,114 @@ Explorer: https://stellar.expert/explorer/testnet/contract/CAMJ7JMQAGQXAIMEUKCID
 
 ## Market fit
 
-**Who it's for.** The first user is a freelance or agent-work marketplace —
-or a pair of strangers doing a one-off job — where the deliverable can be
-agreed as a hash up front: a code release, a dataset, a report file, a
-signed build, a test result. Agents are the sharp end of this: as agents
-get wallets and get hired for tasks, "pay on proof of deliverable" is the
-missing half of agent payments. Spending guardrails cap what an agent can
-spend; LedgerLatch settles what a worker (human or agent) gets paid, only
-when the agreed artifact shows up by the deadline.
+**First user (hypothesis, not traction).** A small agency hires a freelance
+automation developer for a $300 workflow build, split as two milestones:
+$180 for the workflow export, $120 for the handover doc + test run. Before
+funding, both sides agree the deliverables as files, so each milestone's
+commitment is simply the SHA-256 of the agreed file. The agency locks the
+$300 in a latch (priced in a stablecoin, see "Tokens / USDC" below); the
+developer can see the money is real before starting, records checkpoint
+hashes as work progresses, and the moment a milestone's proof hash matches,
+anyone can release that milestone — the agency cannot sit on an "approve"
+button, and the developer cannot be paid for a different file than the one
+agreed. If a deadline passes unproven, that milestone refunds. If delivery
+is partial, the arbiter named at creation splits it, on the record. The
+hash proves the agreed artifact arrived; it does not judge whether the
+workflow is *good* — that is what agreeing the file (and the arbiter) is
+for. This persona is a hypothesis to validate, not a customer: there are
+no users, waitlist, or integrations yet.
 
-**Who pays.** The funder locks the milestone amounts up front (that lock is
-the product: the worker can see the money is real before starting). A
-marketplace integrating LedgerLatch could charge a small fee on latch
-creation or settlement, or sell the arbiter seat as a paid dispute service —
-the contract itself takes no fee today, and no pricing is live.
+**Why this wedge first.** Machine-checkable deliverables — code releases,
+datasets, report files, signed builds, test results — are exactly where a
+hash commitment has no friction, and where strangers (or agents) most need
+settlement without trust. Agents are the sharp end: as agents get wallets
+and get hired for tasks, "pay on proof of deliverable" is the missing half
+of agent payments. Spending guardrails cap what an agent can *spend*;
+LedgerLatch settles what a worker — human or agent — gets *paid*, only
+when the agreed artifact shows up by the deadline. An agent worker needs
+no special casing: it submits checkpoint/proof hashes like anyone else,
+and release is permissionless and objective, so neither a human approver
+nor a platform has to be awake for earned payment to move.
+
+**Who pays / pricing sketch (illustrative, nothing live).** The funder
+locks the milestone amounts up front — that lock is the product. The
+contract takes no fee today. A production model to validate: a marketplace
+or hosted front-end charges ~1% of released funds (small minimum, capped),
+or sells the arbiter seat as a paid dispute service; direct contract use
+stays free. No pricing, demand, or production service is established here.
+
+**How it compares** (competitor characterisations from public repos/pages
+checked 22 Dec 2026; rivals move fast, re-check before quoting):
+
+| Option | What it does | Gap LedgerLatch fills |
+|---|---|---|
+| StellarPay Guard (closest direct rival) | Guarded freelance invoices: exact amount/destination fixed on-chain, Freighter UI | No custody/escrow, no milestones, no dispute path (listed as not built) — payment still relies on the payer sending |
+| Agent spending guardrails (Veil, OrbitGuard, Tollbooth 402, OrbitMeter cluster) | x402/agent spending caps, allowlists, policy vaults | Authorise *spending*; they don't settle *work* — no milestone escrow, proof-gated release, or receipt chain for deliverables |
+| 2-of-2 multisig escrow | Both parties co-sign release | Hostage standoff: either side can refuse to co-sign and freeze funds; no deadlines, milestones, or delivery history |
+| Platform escrow (marketplace-held) | Hosted buyer protection + disputes | Custodian + platform fees/rules; history lives in the platform's editable records, and strangers outside the platform can't use it |
+| **LedgerLatch** | Milestone escrow, proof-hash-gated permissionless release/refund, optional arbiter bps split, all bound into one hash-chained receipt log | Testnet only, no wallet-ready create flow yet (unsigned previews), no users — see honest limits |
 
 **Why proof-hash escrow instead of trust or multisig.** Trust fails exactly
-when the two sides are strangers. A 2-of-2 multisig escrow still ends in a
-hostage standoff: either side can refuse to co-sign and freeze the funds.
-LedgerLatch removes the approve button from the happy path — release and
-refund are permissionless and fully determined by on-chain state (hash
-matched before deadline → worker; deadline passed unproven → funder), so
-neither side can block the other. And unlike a chat log, the checkpoint /
-proof / dispute history is hash-chained on-chain, so neither side can
-rewrite what was delivered, or when, after the fact. The optional arbiter
-only enters for genuinely partial delivery, agreed before funds lock.
-
-**Use cases.** Milestone freelance contracts (design file, code module,
-research report per milestone); agent task bounties paid on a deliverable
-hash; data/report purchases where the buyer commits to the hash of the
-agreed artifact; any small job where a custodian's fee or a platform's
-approve step is the friction.
+when the two sides are strangers. LedgerLatch removes the approve button
+from the happy path — release and refund are fully determined by on-chain
+state (hash matched before deadline → worker; deadline passed unproven →
+funder), so neither side can block the other. And unlike a chat log, the
+checkpoint / proof / dispute history is hash-chained on-chain, so neither
+side can rewrite what was delivered, or when, after the fact.
 
 **Honest limits.** No users, waitlist, or integration yet — this is a
-hackathon build on testnet, and the demo escrows XLM (the contract accepts
-any Stellar Asset Contract token, e.g. USDC, but no stablecoin latch is
-recorded here). Agreeing a deliverable hash up front is real friction for
-subjective work, and the arbiter is a trusted party with no discovery or
-reputation layer yet. There is no wallet UI for creating a latch — the
-verifier page is read-only. Those are the next steps, in that order, before
-any mainnet claim.
+hackathon build on testnet, and the recorded demo escrows XLM (see the
+USDC section for exactly what that does and doesn't prove). Agreeing a
+deliverable hash up front is real friction for subjective work, and the
+arbiter is a trusted party with no discovery or reputation layer yet.
+There is no signing wallet UI for creating a latch — the page is a
+read-only verifier plus unsigned previews. Those are the next steps, in
+that order, before any mainnet claim.
+
+## Tokens / USDC — what is proven, what is not
+
+The contract is token-agnostic: `create_latch` / `create_milestone_latch`
+take any Stellar Asset Contract (SAC) address, verify funding by balance
+delta, and settle in that token. The recorded demo uses native XLM's SAC
+(`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`).
+
+To latch **testnet USDC** the same way, a funder would: (1) hold testnet
+USDC — a classic Stellar asset, so the funder (and the worker, to receive
+payout) needs a trustline to its issuer; (2) derive the SAC address for
+that exact `USDC:<issuer>` asset **on testnet** with a Stellar SDK/CLI —
+never reuse a mainnet SAC address; (3) pass that SAC address as `token`,
+with amounts in 7-decimal base units (1 USDC = 10,000,000). The verifier
+page labels amounts XLM only for the native SAC and "token units"
+otherwise, and the create preview accepts any SAC address.
+
+What the XLM demo does **not** prove: a USDC trustline flow, testnet USDC
+funding, SAC-address selection for USDC, or a complete USDC escrow
+lifecycle. No USDC SAC address is claimed here, and no stablecoin latch is
+recorded in this submission. A second demo with a self-issued test asset
+would only re-prove the generic SAC path, so it was deliberately not
+dressed up as a USDC proof.
+
+## Host the verifier (GitHub Pages, zero build)
+
+`ui/index.html` is a single static file: no build step, no local assets,
+only relative anchors and a pinned CDN import of the Stellar JS SDK. It
+works from any subpath. To publish it on GitHub Pages from this repo:
+
+1. Push the repo (the page must be on the branch you publish).
+2. GitHub → repo **Settings → Pages → Build and deployment → Deploy from
+   a branch**, select the branch and folder **`/(root)`**, save. (Pages'
+   folder selector offers root or `/docs`, not `/ui` — publishing the
+   root still serves the `ui/` subdirectory, so no copy or redirect file
+   is needed. The committed `.nojekyll` stops Jekyll from processing it.)
+3. The verifier is then live at
+   `https://<owner>.github.io/<repository>/ui/` — put that URL in the
+   submission and at the top of this README once it exists; do not claim
+   a live link before step 2 is done.
+
+Caveats: the page needs network access (CDN SDK + Soroban RPC), and
+`file://` is not a reliable way to open it — ES-module loading and
+`crypto.subtle` (secure-context only) can fail from disk. Serve it over
+HTTP instead: `python3 -m http.server -d ui 8080` locally, or Pages above.
 
 ![LedgerLatch architecture](docs/architecture.svg)
 

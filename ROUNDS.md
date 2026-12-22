@@ -205,3 +205,103 @@ build`; demo lifecycle live on testnet (tx hashes in README /
 `demo-output.json`); live receipt chain recomputed from RPC state with the
 UI's preimage formula — all 5 links + head match; UI JS `node --check`;
 demo overwrite guard still refuses to clobber the recorded output.
+
+## Round 9 — presentation/design (local only, owner review before publish)
+
+Direction change 22 Dec: nothing republishes or uploads until Elijah
+reviews screenshots first. Built locally: visual identity (`docs/BRAND.md`,
+`docs/logo.svg`, `docs/banner.svg`, `docs/og-card.svg` — latch bolt +
+keeper + hash-chain diamonds, ink/brass/teal), branded single-file UI
+(hero, stats, how-it-works, auto-running read-only verifier with the same
+chain assertions, latch explorer cards, create/prove unsigned-preview
+builders with Freighter detection — signing deliberately not wired, never
+fakes a transaction), demo script (`docs/DEMO-SCRIPT.md`, 75s).
+
+Codex design critique (stdin reviewer) narrowed references to OrbitAjo,
+IntentLock, OrbitGuard, KirimLink and flagged five judge-visible
+weaknesses; applied: hero "Live testnet receipts · unsigned builders"
+pill, money-destination lines on latch cards/banner, buttons renamed
+"Preview create/proof transaction", verifier banner leads with PASS +
+receipt count + head hash. Logo tiny-size busyness noted in BRAND.md
+(favicon variant = bolt + keeper only).
+
+Verified: UI JS `node --check`; hero rendered headlessly desktop/mobile;
+`cargo test --locked` 38/38. Not yet verified: live auto-verify render
+and reference-page screenshots — headless network approval timed out;
+verifier logic/assertions are unchanged from the previously verified
+version. Repo snapshot NOT pushed (hold); GitHub head remains 3e07382.
+
+# Improvement rounds — 22 Dec 2026 (rounds 10–13, LOCAL ONLY)
+
+Owner: "Still improve" + "Codex does design for everything" — Hugo's
+graphics superseded entirely. Hold: no repo push, no BUIDL edits, no
+uploads. Contract **not redeployed** (no bug found); demo contract
+`CAMJ7JMQ…DDBP`, head `54b1b573…a080` unchanged, live state re-read via
+RPC simulation (3 latches / 5 receipts / head matches). Tests **38 → 42**.
+
+## Round 10 — market / hosting / USDC (docs)
+
+Codex draft accepted with corrections: first-user hypothesis (small agency
+→ freelance automation developer, $180 + $120 milestones against
+agreed-file hashes; labelled hypothesis, no traction invented), illustrative
+~1%-of-release pricing (nothing live), comparison table vs StellarPay
+Guard (invoices, no escrow/milestones/disputes), x402 guardrail cluster,
+2-of-2 multisig, platform escrow. Corrected Codex: commitment is agreed
+*before* funding (not recorded after), and release is permissionless/
+objective (not "human authorises"). Hosting: Pages publishes repo root
+(folder selector has no `/ui`), page serves at `/ui/` with no copy/redirect;
+`.nojekyll` added; `file://` caveats documented (CDN module +
+`crypto.subtle` secure context). USDC: documented precisely (trustline,
+derive testnet SAC, 7-decimal units, what XLM demo does not prove, no SAC
+address claimed); Codex + Hugo agree a self-issued-asset demo would not
+prove USDC, so none was run/dressed up. UI create preview now accepts any
+SAC address; explorer labels non-native amounts "token units", not XLM.
+
+## Round 11 — adversarial tests (38 → 42)
+
+Codex proposed 6 gaps from `lib.rs` + test names; verified against bodies:
+2 already covered (resolve-after-deadline and checkpoint-while-disputed,
+both in `disputed_milestone_is_frozen_until_resolved`) — rejected as
+duplicates. Added the 4 genuine ones: `equal_milestone_deadlines_accepted`,
+`split_conservation_matrix` (5 amounts × 5 bps, floor + exact sum +
+contract drains each iteration, no new crates),
+`cross_latch_conservation_interleaved_settlement` (release/refund/resolve
+interleaved on one pooled balance, exact unsettled sum each step),
+`repeat_refund_after_partial_refund_moves_nothing`. No contract bug found
+by Codex or Hugo; `src/lib.rs` untouched, no redeploy.
+
+## Round 12 — Codex design lead: "Proof, in the open"
+
+Fresh reference-led direction specified by Codex, built by Hugo:
+Mercury restraint, Stripe tabular/state-only colour, Ramp receipt rows,
+Linear density, OrbitAjo proof-first snapshot, OrbitGuard live-testnet
+page, escrow-UX money-destination cards. Light evidence ledger
+(`#F6F7F8`/`#161A20`, colour = state only), receipt-chain logo (notched
+receipt sheet + linked nodes; no padlock/bolt/coin), banner/OG per spec,
+frontend rebuilt (hero + demo snapshot, stats strip, 4-step how-it-works,
+unsigned-preview pills, dark footer, mobile grids fixed — true 390px
+viewport verified no overflow, doc width = inner width). Verifier logic/
+assertions untouched; rendering-only script edits (token-unit labels,
+copy-head button, receipts anchor, selectable token in create preview).
+Deviations: banner rows use real receipt kinds (checkpoint/proof/proof/
+dispute/resolution — Codex's Agreement/Release labels didn't match the
+chain); panel labelled DEMO STATE, not VERIFIED (static art can't verify).
+
+## Round 13 — Codex critique of built design (screenshots)
+
+Applied: logo interior redrawn as three vertically ordered nodes (first
+version read as a share icon), hero lede trimmed to ~35 words, NO
+CUSTODIAN pill raised beside the CTA, banner metrics heavier (34px/700).
+Rejected with reasons: desktop cards "cut off" was a screenshot crop, not
+layout (re-shot); mobile header already 64px/18px wordmark (Codex read the
+2× screenshot scale). Codex verdict: direction beats the previous dark
+latch-bolt identity for judges; risk is generic-SaaS familiarity, mitigated
+by the receipt-chain mark + evidence panels.
+
+Verified: `cargo test --locked` 42/42; UI JS `node --check`; no absolute
+local paths (subpath-safe, served from `/ui/` locally); mobile 390/390 no
+overflow via CDP device metrics. Not verified: live verifier PASS render in
+headless Chrome — CDN/RPC blocked by this VM's proxy in headless (same
+network-approval limit as round 9); chain state verified independently
+via Python RPC simulation instead. Screenshots/assets for owner review in
+`stellar/assets/codex-*` (outside repo). GitHub head remains 3e07382.

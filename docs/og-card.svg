@@ -1,0 +1,31 @@
+<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="LedgerLatch social card">
+<rect width="1200" height="630" fill="#F6F7F8"/>
+<g transform="translate(64,44) scale(1.3125)">
+<path d="M8 4h16a2 2 0 0 1 2 2v20l-3-2-3 2-4-2-4 2-3-2-3 2V6a2 2 0 0 1 2-2z" fill="#FFFFFF" stroke="#161A20" stroke-width="1.6"/>
+<path d="M12 8.5v13" stroke="#161A20" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="8.5" r="1.9" fill="#161A20"/><circle cx="12" cy="15" r="1.9" fill="#FFFFFF" stroke="#161A20" stroke-width="1.4"/><circle cx="12" cy="21.5" r="1.9" fill="#161A20"/><path d="M16.5 8.5h6M16.5 15h6M16.5 21.5h6" stroke="#161A20" stroke-width="1.1" stroke-linecap="round"/></g>
+<text x="120" y="76" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="25" font-weight="650" fill="#161A20">LedgerLatch</text>
+<text x="64" y="196" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="48" font-weight="650" letter-spacing="-1" fill="#161A20">Milestone escrow</text>
+<text x="64" y="250" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="48" font-weight="650" letter-spacing="-1" fill="#161A20">with verifiable proof.</text>
+<text x="64" y="318" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19" fill="#56616D">Proof hashes and decisions recorded in</text>
+<text x="64" y="346" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19" fill="#56616D">a hash-chained receipt log.</text>
+<text x="64" y="424" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="15" letter-spacing="1.5" fill="#161A20">TESTNET - NO REAL FUNDS</text>
+<text x="64" y="540" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="17" fill="#56616D">42/42 tests - no custodian - unsigned builders</text>
+<rect x="690" y="96" width="446" height="438" rx="14" fill="#FFFFFF" stroke="#D9DEE4"/>
+<text x="722" y="148" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19" font-weight="650" fill="#161A20">Demo escrows</text>
+<g font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="19">
+<text x="722" y="212" fill="#146C43" font-weight="600">Released</text>
+<text x="1104" y="212" text-anchor="end" font-weight="650" fill="#161A20">10 XLM</text>
+<text x="722" y="240" font-size="15" fill="#56616D">paid to the worker (6 + 4)</text>
+<line x1="722" y1="268" x2="1104" y2="268" stroke="#D9DEE4"/>
+<text x="722" y="316" fill="#4B5563" font-weight="600">Refunded</text>
+<text x="1104" y="316" text-anchor="end" font-weight="650" fill="#161A20">5 XLM</text>
+<text x="722" y="344" font-size="15" fill="#56616D">returned to the funder</text>
+<line x1="722" y1="372" x2="1104" y2="372" stroke="#D9DEE4"/>
+<text x="722" y="420" fill="#6D3BC0" font-weight="600">Resolved</text>
+<text x="1104" y="420" text-anchor="end" font-weight="650" fill="#161A20">2.1 / 0.9 XLM</text>
+<text x="722" y="448" font-size="15" fill="#56616D">arbiter split, worker / funder</text>
+</g>
+<line x1="722" y1="478" x2="1104" y2="478" stroke="#D9DEE4"/>
+<text x="722" y="508" font-family="system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif" font-size="15" fill="#56616D">5 receipts</text>
+<text x="1104" y="508" text-anchor="end" font-family="ui-monospace,SFMono-Regular,Consolas,'Liberation Mono',monospace" font-size="15" fill="#161A20">54b1b573...a080</text>
+</svg>

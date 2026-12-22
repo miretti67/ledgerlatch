@@ -1250,3 +1250,136 @@ fn dispute_and_resolve_require_auth() {
     assert_eq!(mstatus(&s, id, 0), MilestoneStatus::Disputed);
     assert_eq!(balance(&s, &s.client.address), AMOUNT);
 }
+
+// ---- round 11: adversarial gaps (equal deadlines, conservation) ----
+
+#[test]
+fn equal_milestone_deadlines_accepted() {
+    // Deadlines must be non-decreasing; equality is the boundary the
+    // decreasing-deadline rejection test does not pin.
+    let s = setup();
+    let c = hash_of(&s.env, b"deliverable");
+    let specs = vec![
+        &s.env,
+        spec(30_000_000, c.clone(), START + 3600),
+        spec(30_000_000, c.clone(), START + 3600),
+        spec(40_000_000, c.clone(), START + 3600),
+    ];
+    let id = s
+        .client
+        .create_milestone_latch(&s.funder, &s.worker, &s.token, &specs, &None);
+    let latch = s.client.get_latch(&id).unwrap();
+    assert_eq!(latch.milestones.len(), 3);
+    for m in latch.milestones.iter() {
+        assert_eq!(m.deadline, START + 3600);
+    }
+    assert_eq!(balance(&s, &s.client.address), AMOUNT);
+}
+
+#[test]
+fn split_conservation_matrix() {
+    // Property-style, deterministic, no new crates: for every amount/bps
+    // pair the worker share is floor(amount*bps/10000), both shares are
+    // non-negative, and they sum to the milestone amount exactly.
+    let s = setup();
+    let c = hash_of(&s.env, b"deliverable");
+    let arbiter = Address::generate(&s.env);
+    let evidence = hash_of(&s.env, b"evidence");
+    let ruling = hash_of(&s.env, b"ruling");
+    let amounts: [i128; 5] = [1, 3, 10, 99, 999_983];
+    let bps_values: [u32; 5] = [0, 1, 3333, 9999, 10000];
+    let mut expected_worker: i128 = 0;
+    for amount in amounts {
+        for bps in bps_values {
+            let id = s.client.create_latch(
+                &s.funder,
+                &s.worker,
+                &s.token,
+                &amount,
+                &c,
+                &(START + 3600),
+                &Some(arbiter.clone()),
+            );
+            s.client.raise_dispute(&s.funder, &id, &0, &evidence);
+            let (worker_amount, funder_amount) =
+                s.client.resolve_dispute(&arbiter, &id, &0, &bps, &ruling);
+            assert_eq!(worker_amount, amount * bps as i128 / 10_000);
+            assert!(worker_amount >= 0 && funder_amount >= 0);
+            assert_eq!(worker_amount + funder_amount, amount);
+            // Each latch settles fully before the next: nothing is left
+            // pooled in the contract between iterations.
+            assert_eq!(balance(&s, &s.client.address), 0);
+            expected_worker += worker_amount;
+            assert_eq!(balance(&s, &s.worker), expected_worker);
+        }
+    }
+}
+
+#[test]
+fn cross_latch_conservation_interleaved_settlement() {
+    // Three latches share one pooled token balance; interleaved release,
+    // refund, and dispute resolution must leave the contract holding
+    // exactly the unsettled sum after every step.
+    let s = setup();
+    let c = hash_of(&s.env, b"deliverable");
+    let arbiter = Address::generate(&s.env);
+    let a = create(&s, &c, START + 3600); // AMOUNT, will release
+    let b = create(&s, &c, START + 3600); // AMOUNT, will refund
+    let d = create_with_arbiter(&s, &c, START + 7200, &arbiter); // AMOUNT, will resolve
+    assert_eq!(balance(&s, &s.client.address), AMOUNT * 3);
+
+    s.client.submit_proof(&s.worker, &a, &0, &c);
+    assert_eq!(s.client.release(&a), AMOUNT);
+    assert_eq!(balance(&s, &s.worker), AMOUNT);
+    assert_eq!(balance(&s, &s.client.address), AMOUNT * 2);
+
+    s.client
+        .raise_dispute(&s.worker, &d, &0, &hash_of(&s.env, b"evidence"));
+    s.env.ledger().set_timestamp(START + 3601);
+    assert_eq!(s.client.refund(&b), AMOUNT);
+    assert_eq!(balance(&s, &s.client.address), AMOUNT);
+    // The disputed latch is the only unsettled escrow left.
+    assert_eq!(mstatus(&s, d, 0), MilestoneStatus::Disputed);
+
+    assert_eq!(
+        s.client
+            .resolve_dispute(&arbiter, &d, &0, &7000, &hash_of(&s.env, b"ruling")),
+        (70_000_000, 30_000_000)
+    );
+    assert_eq!(balance(&s, &s.client.address), 0);
+    assert_eq!(balance(&s, &s.worker), AMOUNT + 70_000_000);
+    // Funder: funded 3*AMOUNT, got AMOUNT refund + 30% of the dispute back.
+    assert_eq!(
+        balance(&s, &s.funder),
+        AMOUNT * 10 - AMOUNT * 3 + AMOUNT + 30_000_000
+    );
+}
+
+#[test]
+fn repeat_refund_after_partial_refund_moves_nothing() {
+    // Partial release repeat is covered elsewhere; pin the refund twin:
+    // after refunding the only expired milestone, a second refund while
+    // another milestone is still unexpired fails and moves nothing.
+    let s = setup();
+    let c = hash_of(&s.env, b"deliverable");
+    let specs = vec![
+        &s.env,
+        spec(60_000_000, c.clone(), START + 3600),
+        spec(40_000_000, c.clone(), START + 7200),
+    ];
+    let id = s
+        .client
+        .create_milestone_latch(&s.funder, &s.worker, &s.token, &specs, &None);
+    s.env.ledger().set_timestamp(START + 3601);
+    assert_eq!(s.client.refund(&id), 60_000_000);
+    let receipts = s.client.receipt_count();
+    let head = s.client.head_hash();
+    assert_eq!(
+        s.client.try_refund(&id),
+        Err(Ok(Error::DeadlineNotReached))
+    );
+    assert_eq!(balance(&s, &s.client.address), 40_000_000);
+    assert_eq!(s.client.receipt_count(), receipts);
+    assert_eq!(s.client.head_hash(), head);
+    assert_eq!(mstatus(&s, id, 1), MilestoneStatus::Open);
+}
