@@ -1,3 +1,4 @@
 target/
 .venv/
 demo-keys.json
+__pycache__/

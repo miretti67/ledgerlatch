@@ -11,8 +11,16 @@
 //!   (the proof check is objective, so the funder cannot hold the worker
 //!   hostage by refusing to click) and the escrow pays the worker.
 //! - No matching proof by the deadline -> anyone may call `refund` and the
-//!   escrow returns to the funder.
+//!   escrow returns to the funder. The deadline is inclusive for the worker:
+//!   a proof at `timestamp == deadline` counts, and refund only opens after.
 //! - A proven latch can never be refunded; a released/refunded latch is final.
+//!
+//! Assumptions (see README "Design notes"): the token must be a standard
+//! Stellar Asset Contract / SEP-41 token whose `transfer` moves exactly the
+//! stated amount — fee-on-transfer or rebasing tokens can underfund an
+//! escrow and are unsupported. Storage TTLs are extended ~30 days on every
+//! write; a latch/receipt left untouched longer than that may be archived
+//! and need a TTL bump/restore before it can be read or settled.
 
 #![no_std]
 

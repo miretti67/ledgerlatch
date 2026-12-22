@@ -33,7 +33,8 @@ every proof receipt matches its latch's committed deliverable hash.</p>
 <label for="source">Source account for simulation (any funded testnet account)</label>
 <input id="source" value="GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ">
 <button id="verify">Fetch state &amp; verify chain</button>
-<div id="out"></div>
+<div id="out" aria-live="polite"></div>
+<p class="muted">Trust note: this page loads the pinned Stellar JS SDK (17.5.0) from jsDelivr and talks to the RPC URL above; a compromised CDN or RPC could lie to it. It never asks for a wallet or keys. Cross-check the contract on <a href="https://stellar.expert/explorer/testnet/contract/CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2">stellar.expert</a>.</p>
 
 <script type="module">
 import * as StellarSdk from "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@17.5.0/+esm";
@@ -41,6 +42,18 @@ import * as StellarSdk from "https://cdn.jsdelivr.net/npm/@stellar/stellar-sdk@1
 const $ = id => document.getElementById(id);
 const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, "0")).join("");
 const normEnum = v => Array.isArray(v) ? v[0] : (v && typeof v === "object" && "tag" in v ? v.tag : v);
+// Everything interpolated into innerHTML below is RPC-supplied; escape it.
+const esc = v => String(v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DEMO_CONTRACT = "CDW235MLKH7KXGGIFSWD2Q2OLZWEP3NM56NVX2NTMUVH65Z4RSE2YHP2";
+const MAX_ENTRIES = 10000; // refuse absurd counts instead of hanging the tab
+const fmtAmount = raw => { // exact 7-decimal formatting via BigInt, no float loss
+  const v = BigInt(raw), sign = v < 0n ? "-" : "", a = v < 0n ? -v : v;
+  return `${sign}${a / 10000000n}.${String(a % 10000000n).padStart(7, "0")}`;
+};
+const fmtTime = ts => {
+  const d = new Date(Number(ts) * 1000);
+  return Number.isNaN(d.getTime()) ? `unix ${ts}` : d.toISOString();
+};
 
 async function sha256Hex(buf) {
   const digest = await crypto.subtle.digest("SHA-256", buf);
@@ -61,6 +74,8 @@ async function callView(server, contractId, source, method, ...args) {
 
 $("verify").onclick = async () => {
   const out = $("out");
+  const btn = $("verify");
+  btn.disabled = true;
   out.innerHTML = "<p class='muted'>Fetching…</p>";
   try {
     const server = new StellarSdk.rpc.Server($("rpc").value.trim());
@@ -68,22 +83,38 @@ $("verify").onclick = async () => {
     const source = $("source").value.trim();
     const u64 = n => StellarSdk.nativeToScVal(BigInt(n), { type: "u64" });
 
-    const latchCount = Number(await callView(server, contractId, source, "latch_count"));
-    const receiptCount = Number(await callView(server, contractId, source, "receipt_count"));
+    if (!/^C[A-Z2-7]{55}$/.test(contractId)) throw new Error("contract ID must be a 56-char C… strkey");
+    if (!/^G[A-Z2-7]{55}$/.test(source)) throw new Error("source must be a 56-char G… account strkey");
+    const latchCountBig = BigInt(await callView(server, contractId, source, "latch_count"));
+    const receiptCountBig = BigInt(await callView(server, contractId, source, "receipt_count"));
+    if (latchCountBig > MAX_ENTRIES || receiptCountBig > MAX_ENTRIES)
+      throw new Error(`counts too large to verify in-browser (latches=${latchCountBig}, receipts=${receiptCountBig}, cap ${MAX_ENTRIES})`);
+    const latchCount = Number(latchCountBig);
+    const receiptCount = Number(receiptCountBig);
     const head = hex(await callView(server, contractId, source, "head_hash"));
 
     const latches = [];
-    for (let i = 0; i < latchCount; i++)
-      latches.push(await callView(server, contractId, source, "get_latch", u64(i)));
+    for (let i = 0; i < latchCount; i++) {
+      try { latches.push(await callView(server, contractId, source, "get_latch", u64(i))); }
+      catch (e) { throw new Error(`get_latch(${i}) failed (archived?): ${e.message}`); }
+    }
     const receipts = [];
-    for (let i = 0; i < receiptCount; i++)
-      receipts.push(await callView(server, contractId, source, "get_receipt", u64(i)));
+    for (let i = 0; i < receiptCount; i++) {
+      try { receipts.push(await callView(server, contractId, source, "get_receipt", u64(i))); }
+      catch (e) { throw new Error(`get_receipt(${i}) failed (archived?): ${e.message}`); }
+    }
 
     const problems = [];
     let prev = "00".repeat(32);
     const rows = [];
-    for (const r of receipts) {
+    for (let pos = 0; pos < receipts.length; pos++) {
+      const r = receipts[pos];
+      if (!r) { problems.push(`receipt ${pos}: missing/archived entry`); continue; }
+      if (BigInt(r.index) !== BigInt(pos)) problems.push(`receipt at position ${pos} claims index ${r.index}`);
+      if (BigInt(r.latch_id) >= latchCountBig) problems.push(`receipt ${pos}: latch_id ${r.latch_id} out of range`);
       const kind = normEnum(r.kind);
+      if (kind !== "Checkpoint" && kind !== "Proof")
+        problems.push(`receipt ${pos}: unknown kind ${JSON.stringify(kind)}`);
       const kindByte = kind === "Proof" ? 1 : 0;
       const preimage = new Uint8Array(32 + 8 + 1 + 32 + 8);
       preimage.set(new Uint8Array(r.prev_hash), 0);
@@ -101,31 +132,46 @@ $("verify").onclick = async () => {
           problems.push(`receipt ${r.index}: proof hash != latch ${r.latch_id} commitment`);
       }
       prev = receiptHash;
-      rows.push(`<tr><td>${r.index}</td><td>${r.latch_id}</td><td>${kind}</td>
+      rows.push(`<tr><td>${esc(r.index)}</td><td>${esc(r.latch_id)}</td><td>${esc(kind)}</td>
         <td><code>${hex(r.hash)}</code></td><td><code>${receiptHash}</code></td>
-        <td>${new Date(Number(r.timestamp) * 1000).toISOString()}</td></tr>`);
+        <td>${esc(fmtTime(r.timestamp))}</td></tr>`);
     }
-    if (receiptCount > 0 && prev !== head) problems.push("head_hash != last receipt_hash");
+    if (prev !== head)
+      problems.push(receiptCount === 0
+        ? "head_hash != zero hash for empty chain"
+        : "head_hash != last receipt_hash");
+    latches.forEach((l, i) => { if (!l) problems.push(`latch ${i}: missing/archived entry`); });
+    // For the recorded demo contract, also assert the advertised outcome,
+    // not just chain integrity.
+    if (contractId === DEMO_CONTRACT) {
+      const st = i => latches[i] && normEnum(latches[i].status);
+      if (latchCount !== 2 || receiptCount !== 2)
+        problems.push(`demo contract: expected 2 latches / 2 receipts, got ${latchCount}/${receiptCount}`);
+      if (st(0) !== "Released") problems.push(`demo contract: latch 0 expected Released, got ${st(0)}`);
+      if (st(1) !== "Refunded") problems.push(`demo contract: latch 1 expected Refunded, got ${st(1)}`);
+    }
 
-    const latchRows = latches.map((l, i) => l && `<tr><td>${i}</td><td>${normEnum(l.status)}</td>
-      <td>${(Number(l.amount) / 1e7).toString()} (stroops ${l.amount})</td>
-      <td><code>${l.funder}</code></td><td><code>${l.worker}</code></td>
-      <td><code>${hex(l.proof_commitment)}</code></td>
-      <td>${new Date(Number(l.deadline) * 1000).toISOString()}</td></tr>`).join("");
+    const latchRows = latches.map((l, i) => l ? `<tr><td>${i}</td><td>${esc(normEnum(l.status))}</td>
+      <td>${esc(fmtAmount(l.amount))} (raw ${esc(l.amount)}, 7-decimal token assumed)</td>
+      <td><code>${esc(l.funder)}</code></td><td><code>${esc(l.worker)}</code></td>
+      <td><code>${esc(hex(l.proof_commitment))}</code></td>
+      <td>${esc(fmtTime(l.deadline))}</td></tr>` : `<tr><td>${i}</td><td colspan="6">missing/archived</td></tr>`).join("");
 
     out.innerHTML = `
       <div class="${problems.length ? "bad" : "ok"}">
         ${problems.length
-          ? "<strong>Chain verification FAILED:</strong><ul>" + problems.map(p => `<li>${p}</li>`).join("") + "</ul>"
-          : `<strong>Chain verified:</strong> ${receiptCount} receipt(s), every link and hash recomputes, head matches.`}
-        <br>Head hash: <code>${head}</code>
+          ? "<strong>Verification FAILED:</strong><ul>" + problems.map(p => `<li>${esc(p)}</li>`).join("") + "</ul>"
+          : `<strong>Chain integrity verified:</strong> ${receiptCount} receipt(s), every link and hash recomputes, head matches${contractId === DEMO_CONTRACT ? ", and latch 0 Released / latch 1 Refunded as advertised" : ""}.`}
+        <br>Head hash: <code>${esc(head)}</code>
       </div>
       <h2>Latches (${latchCount})</h2>
-      <table><tr><th>id</th><th>status</th><th>amount</th><th>funder</th><th>worker</th><th>proof commitment</th><th>deadline</th></tr>${latchRows}</table>
+      <table><caption>Latches</caption><tr><th scope="col">id</th><th scope="col">status</th><th scope="col">amount</th><th scope="col">funder</th><th scope="col">worker</th><th scope="col">proof commitment</th><th scope="col">deadline</th></tr>${latchRows}</table>
       <h2>Receipt chain (${receiptCount})</h2>
-      <table><tr><th>#</th><th>latch</th><th>kind</th><th>submitted hash</th><th>receipt hash</th><th>time</th></tr>${rows.join("")}</table>`;
+      <table><caption>Receipt chain</caption><tr><th scope="col">#</th><th scope="col">latch</th><th scope="col">kind</th><th scope="col">submitted hash</th><th scope="col">receipt hash</th><th scope="col">time</th></tr>${rows.join("")}</table>`;
   } catch (e) {
-    out.innerHTML = `<div class="bad"><strong>Error:</strong> ${e.message}</div>`;
+    out.innerHTML = `<div class="bad"><strong>Error (nothing verified):</strong> ${esc(e.message)}</div>`;
+  } finally {
+    btn.disabled = false;
   }
 };
 </script>

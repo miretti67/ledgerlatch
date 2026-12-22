@@ -39,8 +39,26 @@
     }
   },
   "final_state": {
-    "latch_a": "{'amount': 100000000, 'created_at': 1797915877, 'deadline': 1797919472, 'funder': <Address [type=ACCOUNT, address=GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ]>, 'proof_commitment': b'\\xf2\\x9c}\\x88\\xb5\\xeb\\xd93$z\\x87%L\\xe5g=\\x0f\\xe7\\x12\\x08\\x82\\xa1\\x8a4\\x9c\\xffl\\xfeyAd=', 'status': ['Released'], 'token': <Address [type=CONTRACT, address=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC]>, 'worker': <Address [type=ACCOUNT, address=GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676]>}",
-    "latch_b": "{'amount': 50000000, 'created_at': 1797915882, 'deadline': 1797915947, 'funder': <Address [type=ACCOUNT, address=GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ]>, 'proof_commitment': b'\\xde*x\\xb0\\xa5\\xc9V\\x83u\\xb5\\xdf\\xe0w\\xb1|\\xf7\\x89\\xbd\\xf4\\x08\\xfc\\xc8\\xf7\\xce\\x05]8PK\\x161\\xf1', 'status': ['Refunded'], 'token': <Address [type=CONTRACT, address=CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC]>, 'worker': <Address [type=ACCOUNT, address=GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676]>}",
+    "latch_a": {
+      "amount": 100000000,
+      "created_at": 1797915877,
+      "deadline": 1797919472,
+      "funder": "GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ",
+      "proof_commitment": "f29c7d88b5ebd933247a87254ce5673d0fe7120882a18a349cff6cfe7941643d",
+      "status": "Released",
+      "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "worker": "GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676"
+    },
+    "latch_b": {
+      "amount": 50000000,
+      "created_at": 1797915882,
+      "deadline": 1797915947,
+      "funder": "GDO2Y7KEWKBH5HX7UMO72JMS45GWSX45AGWS2ODAH2T4HSSMHHIUMCGZ",
+      "proof_commitment": "de2a78b0a5c9568375b5dfe077b17cf789bdf408fcc8f7ce055d38504b1631f1",
+      "status": "Refunded",
+      "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "worker": "GCTBIECS4GAR2AZ6TUEWW6AVQTJUU42UFQZFYLWQIMMKNXLBBZ3RX676"
+    },
     "receipt_count": 2,
     "head_hash": "47ea6448a62ae32a29b84abdad490c88bdeefc9c2eba60cfbf5189fea6aafdbd"
   }

@@ -73,8 +73,11 @@ fn create_locks_funds_and_stores_latch() {
     let latch = s.client.get_latch(&id).unwrap();
     assert_eq!(latch.funder, s.funder);
     assert_eq!(latch.worker, s.worker);
+    assert_eq!(latch.token, s.token);
     assert_eq!(latch.amount, AMOUNT);
     assert_eq!(latch.proof_commitment, commitment);
+    assert_eq!(latch.deadline, START + 3600);
+    assert_eq!(latch.created_at, START);
     assert_eq!(latch.status, Status::Open);
 }
 
@@ -271,9 +274,229 @@ fn invalid_create_params_rejected() {
 }
 
 #[test]
+fn deadline_boundary_is_inclusive_for_proof() {
+    let s = setup();
+    let commitment = hash_of(&s.env, b"deliverable");
+    let id = create(&s, &commitment, START + 3600);
+
+    // Exactly at the deadline: refund is not yet open, proof still counts.
+    s.env.ledger().set_timestamp(START + 3600);
+    assert_eq!(
+        s.client.try_refund(&id),
+        Err(Ok(Error::DeadlineNotReached))
+    );
+    s.client.submit_proof(&s.worker, &id, &commitment);
+    assert_eq!(s.client.get_latch(&id).unwrap().status, Status::Proven);
+}
+
+#[test]
 fn unknown_latch_rejected() {
     let s = setup();
     assert_eq!(s.client.try_release(&99), Err(Ok(Error::LatchNotFound)));
     assert_eq!(s.client.try_refund(&99), Err(Ok(Error::LatchNotFound)));
     assert!(s.client.get_latch(&99).is_none());
+}
+
+#[test]
+fn authorization_is_actually_required() {
+    // setup() mocks all auths; clear them to prove require_auth bites.
+    // Auth failure is a host error, not a contract Error variant.
+    let s = setup();
+    let commitment = hash_of(&s.env, b"deliverable");
+    s.env.mock_auths(&[]);
+    let res = s.client.try_create_latch(
+        &s.funder,
+        &s.worker,
+        &s.token,
+        &AMOUNT,
+        &commitment,
+        &(START + 3600),
+    );
+    assert!(res.is_err(), "unauthenticated create must fail: {res:?}");
+    assert_eq!(s.client.latch_count(), 0);
+
+    // Positive control + unauthenticated proof submission.
+    s.env.mock_all_auths();
+    let id = create(&s, &commitment, START + 3600);
+    s.env.mock_auths(&[]);
+    let res = s.client.try_submit_proof(&s.worker, &id, &commitment);
+    assert!(res.is_err(), "unauthenticated proof must fail: {res:?}");
+    assert_eq!(s.client.receipt_count(), 0);
+    assert_eq!(s.client.get_latch(&id).unwrap().status, Status::Open);
+}
+
+#[test]
+fn failed_funding_leaves_no_partial_latch() {
+    let s = setup();
+    let commitment = hash_of(&s.env, b"deliverable");
+    let broke = Address::generate(&s.env); // zero balance
+    let res = s.client.try_create_latch(
+        &broke,
+        &s.worker,
+        &s.token,
+        &AMOUNT,
+        &commitment,
+        &(START + 3600),
+    );
+    assert!(res.is_err());
+    assert_eq!(s.client.latch_count(), 0);
+    assert!(s.client.get_latch(&0).is_none());
+    assert_eq!(balance(&s, &s.client.address), 0);
+}
+
+#[test]
+fn receipt_chain_is_global_across_latches() {
+    let s = setup();
+    let c_a = hash_of(&s.env, b"deliverable a");
+    let c_b = hash_of(&s.env, b"deliverable b");
+    let a = create(&s, &c_a, START + 3600);
+    let b = create(&s, &c_b, START + 3600);
+    assert_eq!((a, b), (0, 1));
+    // Escrows are pooled in one balance but tracked per latch.
+    assert_eq!(balance(&s, &s.client.address), AMOUNT * 2);
+
+    s.client
+        .submit_checkpoint(&s.worker, &a, &hash_of(&s.env, b"a wip"));
+    let head = s.client.submit_proof(&s.worker, &b, &c_b);
+
+    let r0 = s.client.get_receipt(&0).unwrap();
+    let r1 = s.client.get_receipt(&1).unwrap();
+    assert_eq!((r0.index, r0.latch_id), (0, a));
+    assert_eq!((r1.index, r1.latch_id), (1, b));
+    assert_eq!(r1.prev_hash, r0.receipt_hash);
+    assert_eq!(s.client.head_hash(), head);
+    assert_eq!(head, r1.receipt_hash);
+
+    // Settling b pays exactly one AMOUNT and leaves a's escrow intact.
+    s.client.release(&b);
+    assert_eq!(balance(&s, &s.worker), AMOUNT);
+    assert_eq!(balance(&s, &s.client.address), AMOUNT);
+    assert_eq!(s.client.get_latch(&a).unwrap().status, Status::Open);
+}
+
+#[test]
+fn second_proof_and_post_final_work_are_rejected() {
+    let s = setup();
+    let commitment = hash_of(&s.env, b"deliverable");
+    let id = create(&s, &commitment, START + 3600);
+    let head = s.client.submit_proof(&s.worker, &id, &commitment);
+
+    // Duplicate proof / checkpoint after Proven: nothing appended.
+    assert_eq!(
+        s.client.try_submit_proof(&s.worker, &id, &commitment),
+        Err(Ok(Error::ProofAlreadySubmitted))
+    );
+    assert_eq!(
+        s.client
+            .try_submit_checkpoint(&s.worker, &id, &hash_of(&s.env, b"late")),
+        Err(Ok(Error::ProofAlreadySubmitted))
+    );
+    assert_eq!(s.client.receipt_count(), 1);
+    assert_eq!(s.client.head_hash(), head);
+
+    // After release, the receipt log is closed for this latch.
+    s.client.release(&id);
+    assert_eq!(
+        s.client.try_submit_proof(&s.worker, &id, &commitment),
+        Err(Ok(Error::AlreadyFinal))
+    );
+    assert_eq!(
+        s.client
+            .try_submit_checkpoint(&s.worker, &id, &hash_of(&s.env, b"late")),
+        Err(Ok(Error::AlreadyFinal))
+    );
+    assert_eq!(s.client.receipt_count(), 1);
+    assert_eq!(balance(&s, &s.worker), AMOUNT);
+}
+
+#[test]
+fn no_work_after_refund_and_checkpoint_deadline_boundary() {
+    let s = setup();
+    let commitment = hash_of(&s.env, b"never delivered");
+    let id = create(&s, &commitment, START + 3600);
+
+    // Checkpoint exactly at the deadline counts; one second later it does not.
+    s.env.ledger().set_timestamp(START + 3600);
+    s.client
+        .submit_checkpoint(&s.worker, &id, &hash_of(&s.env, b"last minute"));
+    let r = s.client.get_receipt(&0).unwrap();
+    assert_eq!(r.timestamp, START + 3600);
+    assert_eq!(s.client.get_latch(&id).unwrap().status, Status::Open);
+
+    s.env.ledger().set_timestamp(START + 3601);
+    assert_eq!(
+        s.client
+            .try_submit_checkpoint(&s.worker, &id, &hash_of(&s.env, b"too late")),
+        Err(Ok(Error::DeadlinePassed))
+    );
+    assert_eq!(s.client.receipt_count(), 1);
+
+    s.client.refund(&id);
+    assert_eq!(
+        s.client.try_submit_proof(&s.worker, &id, &commitment),
+        Err(Ok(Error::AlreadyFinal))
+    );
+    assert_eq!(
+        s.client
+            .try_submit_checkpoint(&s.worker, &id, &hash_of(&s.env, b"late")),
+        Err(Ok(Error::AlreadyFinal))
+    );
+    assert_eq!(s.client.receipt_count(), 1);
+    assert_eq!(balance(&s, &s.funder), AMOUNT * 10);
+}
+
+#[test]
+fn empty_chain_views_and_negative_amount() {
+    let s = setup();
+    assert_eq!(s.client.receipt_count(), 0);
+    assert_eq!(s.client.head_hash(), BytesN::from_array(&s.env, &[0u8; 32]));
+    assert!(s.client.get_receipt(&0).is_none());
+
+    let commitment = hash_of(&s.env, b"deliverable");
+    assert_eq!(
+        s.client.try_create_latch(
+            &s.funder,
+            &s.worker,
+            &s.token,
+            &-AMOUNT,
+            &commitment,
+            &(START + 3600)
+        ),
+        Err(Ok(Error::InvalidAmount))
+    );
+    assert_eq!(s.client.latch_count(), 0);
+}
+
+#[test]
+fn lifecycle_events_are_emitted_once_and_not_on_failure() {
+    use soroban_sdk::testutils::Events as _;
+    let s = setup();
+    let commitment = hash_of(&s.env, b"deliverable");
+    // Count only this contract's events (the token SAC emits its own).
+    let ours = |s: &Setup| {
+        s.env
+            .events()
+            .all()
+            .filter_by_contract(&s.client.address)
+            .events()
+            .len()
+    };
+
+    // events().all() reports the LAST invocation only (empty if it failed),
+    // so each assertion is per-call, not cumulative.
+    let id = create(&s, &commitment, START + 3600);
+    assert_eq!(ours(&s), 1); // Created
+
+    // Failed calls emit nothing from this contract.
+    let _ = s
+        .client
+        .try_submit_proof(&s.worker, &id, &hash_of(&s.env, b"wrong"));
+    assert_eq!(ours(&s), 0);
+    let _ = s.client.try_refund(&id);
+    assert_eq!(ours(&s), 0);
+
+    s.client.submit_proof(&s.worker, &id, &commitment);
+    assert_eq!(ours(&s), 1); // Proven
+    s.client.release(&id);
+    assert_eq!(ours(&s), 1); // Released
 }
