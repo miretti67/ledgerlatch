@@ -21,6 +21,7 @@
     <script src="assets/stellar-sdk-17.5.0.min.js" defer></script>
     <script defer src="assets/site.js"></script>
     <script defer src="assets/read.js"></script>
+    <script defer src="assets/rates.js"></script>
     <script defer src="ui.js"></script>
   </head>
   <body>
@@ -73,12 +74,12 @@
             <div>
               <div class="eyebrow">
                 <span class="plus" aria-hidden="true"></span>
-                Contract state
+                Public receipts
               </div>
-              <h2>Verify the proof</h2>
+              <h2>Check the record</h2>
               <p>
-                Recompute every receipt on Stellar testnet. Open a proof to check the file locally. No
-                wallet needed.
+                Check the payment history without a wallet. Open a proof to compare the file on your
+                device.
               </p>
               <button class="cta" id="verify">
                 Check again
@@ -95,7 +96,7 @@
               </button>
             </div>
             <div class="ticket">
-              <div class="eyebrow">Recorded demo　 /　 006</div>
+              <div class="eyebrow">Testnet example · CSV export</div>
               <h3>6 linked receipts</h3>
               <div class="rail">
                 <i></i>
@@ -105,16 +106,18 @@
                 <i></i>
                 <i></i>
               </div>
-              <div class="mono">40eac454…889b</div>
-              <small>Expected head at demo time</small>
+              <a class="inline" href="?receipt=5">View proof #5 ↗</a>
             </div>
           </div>
           <details id="settings">
-            <summary>Contract &amp; RPC settings</summary>
+            <summary>Technical settings</summary>
             <div class="fields">
               <div>
                 <label for="contract">Contract ID</label>
-                <input id="contract" value="CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC" />
+                <input
+                  id="contract"
+                  value="CDLFVIZ2VNPSH4RTAEFPITA3XJWSPPEGEJVSZ2MFEZBUWLMN6YUIFBBC"
+                />
               </div>
               <div>
                 <label for="rpc">Soroban RPC URL</label>
@@ -125,18 +128,21 @@
                   Source account
                   <span class="hint">(simulation only, any funded testnet account)</span>
                 </label>
-                <input id="source" value="GDZBBNC765LJB5CFVP2MED2IZTL4XLHGYRD2J2PVLECIHREWELGGT2EH" />
+                <input
+                  id="source"
+                  value="GDZBBNC765LJB5CFVP2MED2IZTL4XLHGYRD2J2PVLECIHREWELGGT2EH"
+                />
               </div>
             </div>
           </details>
           <div id="out" aria-live="polite"></div>
         </section>
         <details id="file-check">
-          <summary>Prepare a commitment or check a file</summary>
+          <summary>Prepare proof or check your file</summary>
           <p>
-            Workers, share only the public commitment and a preview before funding. Buyers, paste the
-            submitted hash from the relevant Proof receipt to check the file you received. Files stay in
-            this browser.
+            Workers, share only the public commitment and a preview before funding. Buyers, paste
+            the submitted hash from the relevant Proof receipt to check the file you received. Files
+            stay in this browser.
           </p>
           <label>
             Exact file
@@ -152,42 +158,53 @@
         <details id="method">
           <summary>How verification works</summary>
           <p>
-            For each receipt we recompute SHA-256 over the previous hash, latch ID, event type, milestone
-            index, worker share, submitted hash and timestamp. We hash each proof’s 32 raw bytes and
-            compare the result with its milestone commitment. The final link must match the contract
-            head. The demo’s first six receipts are also checked against the published head.
+            For each receipt we recompute SHA-256 over the previous hash, latch ID, event type,
+            milestone index, worker share, submitted hash and timestamp. We hash each proof’s 32 raw
+            bytes and compare the result with its milestone commitment. The final link must match
+            the contract head. The demo’s first six receipts are also checked against the published
+            head.
           </p>
         </details>
         <details id="build">
           <summary>Build an unsigned preview</summary>
           <p>
-            Inspect the create arguments or build a proof transaction. These tools cannot sign or submit
-            a transaction. Use the
+            Inspect the create arguments or build a proof transaction. These tools cannot sign or
+            submit a transaction. Use the
             <a href="../app/">escrow app ↗</a>
             to sign in Freighter.
           </p>
           <div class="two">
             <div class="card">
               <div class="step">
-                Funder ·
+                Payer ·
                 <span class="pill">UNSIGNED PREVIEW</span>
               </div>
-              <h3>Create-latch preview</h3>
+              <h3>Payment preview</h3>
               <p style="margin-bottom: 14px">
                 Single-milestone
                 <code>create_latch</code>
-                arguments, exactly as the contract expects them. Builds an unsigned preview — it does not
-                submit or fund an escrow. The token is any Stellar Asset Contract (native XLM below; a
-                testnet USDC SAC works the same way if the funder holds the asset with its trustline).
+                arguments, exactly as the contract expects them. Builds an unsigned preview — it
+                does not submit or fund an escrow. This example uses testnet XLM. Other token
+                addresses are for technical previews only.
               </p>
               <label for="c-worker">Worker address (G…)</label>
-              <input id="c-worker" value="GDY5ZN3EMIYTABJ3SLCIVKGASEHBMUWX2WDHWWB5I5JPQDUXJ4YU6YOY" />
+              <input
+                id="c-worker"
+                value="GDY5ZN3EMIYTABJ3SLCIVKGASEHBMUWX2WDHWWB5I5JPQDUXJ4YU6YOY"
+              />
               <label for="c-token" style="margin-top: 12px">Token SAC address (C…)</label>
-              <input id="c-token" value="CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC" />
+              <input
+                id="c-token"
+                value="CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+              />
               <label for="c-amount" style="margin-top: 12px">
                 Amount (token units, 7 decimals, testnet)
               </label>
-              <input id="c-amount" value="10" inputmode="decimal" />
+              <input id="c-amount" value="10" inputmode="decimal" /><span
+                id="preview-estimate"
+                class="estimate-note"
+              ></span
+              ><small id="preview-rate">CoinGecko · <span data-rate></span></small>
               <label for="c-deliverable" style="margin-top: 12px">
                 Agreed deliverable
                 <span class="hint">(hashed locally, never uploaded)</span>
@@ -204,16 +221,19 @@ ledgerlatch demo milestone 0: draft deliverable v1</textarea>
                 Worker ·
                 <span class="pill">UNSIGNED PREVIEW</span>
               </div>
-              <h3>Submit-proof preview</h3>
+              <h3>Delivery proof preview</h3>
               <p style="margin-bottom: 14px">
                 Builds an unsigned
                 <code>submit_proof</code>
-                transaction XDR against the RPC above — it does not submit proof or release funds. Review
-                it, then sign in your own wallet if you choose.
+                transaction XDR against the RPC above — it does not submit proof or release funds.
+                Review it, then sign in your own wallet if you choose.
               </p>
               <label for="p-worker">Worker address (G…, transaction source)</label>
-              <input id="p-worker" value="GDY5ZN3EMIYTABJ3SLCIVKGASEHBMUWX2WDHWWB5I5JPQDUXJ4YU6YOY" />
-              <label for="p-latch" style="margin-top: 12px">Latch ID</label>
+              <input
+                id="p-worker"
+                value="GDY5ZN3EMIYTABJ3SLCIVKGASEHBMUWX2WDHWWB5I5JPQDUXJ4YU6YOY"
+              />
+              <label for="p-latch" style="margin-top: 12px">Job ID</label>
               <input id="p-latch" value="0" inputmode="numeric" />
               <label for="p-milestone" style="margin-top: 12px">Milestone index</label>
               <input id="p-milestone" value="0" inputmode="numeric" />
@@ -237,7 +257,9 @@ ledgerlatch demo milestone 0: draft deliverable v1</textarea>
           <a href="../app/">Escrow app</a>
           <a href="../ui/">Verify a payment</a>
           <a href="https://github.com/miretti67/ledgerlatch">GitHub ↗</a>
-          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md">Judge guide ↗</a>
+          <a href="https://github.com/miretti67/ledgerlatch/blob/main/JUDGE-GUIDE.md"
+            >Judge guide ↗</a
+          >
           <a href="https://dorahacks.io/build/55919">DoraHacks ↗</a>
         </div>
         <div class="bottom">

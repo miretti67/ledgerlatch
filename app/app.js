@@ -92,21 +92,15 @@ $("review-connect").onclick =
     };
 walletUI();
 const actions = {
-  proof: ["Worker · Reveal the agreed file or text digest.", "Deliverable text"],
+  proof: ["Worker · Submit the fingerprint of the agreed file or text.", "Deliverable text"],
   checkpoint: ["Worker · Record progress without releasing funds.", "Checkpoint text"],
   release: ["Anyone can trigger payment of every proven milestone to the worker."],
   refund: ["Anyone can return expired, open payments to the payer."],
-  dispute: [
-    "Funder or worker · Raise a dispute for a milestone with a named arbiter.",
-    "Evidence text",
-  ],
+  dispute: ["Payer or worker · Dispute an open milestone with a named referee.", "Evidence text"],
   timeout: [
     "Anyone · Split a disputed payment equally seven days after the dispute opened. An odd stroop goes to the payer.",
   ],
-  resolve: [
-    "Arbiter · Divide the disputed milestone between the worker and funder.",
-    "Ruling text",
-  ],
+  resolve: ["Referee · Divide the disputed milestone between the worker and payer.", "Ruling text"],
 };
 function operation() {
   const key = $("operation").value;
@@ -260,7 +254,18 @@ async function submit(out, method, args) {
       await new Promise((r) => setTimeout(r, 2000));
       const got = await server.getTransaction(send.hash);
       if (got.status === "SUCCESS") {
-        out.innerHTML = `<div class="banner"><strong>Confirmed on testnet.</strong> Tx <a href="https://stellar.expert/explorer/testnet/tx/${esc(send.hash)}">${esc(send.hash.slice(0, 12))}…</a></div>`;
+        const message = {
+          create_with_terms: "Payment secured",
+          create_milestone_latch: "Payment secured",
+          submit_proof: "Proof matches agreement",
+          submit_checkpoint: "Progress recorded",
+          release: "Payment released",
+          refund: "Payment returned",
+          raise_dispute: "Dispute opened",
+          resolve_dispute: "Dispute settled",
+          timeout_dispute: "Default split applied",
+        }[method];
+        out.innerHTML = `<div class="banner ok"><strong>${esc(message)} on testnet.</strong> Transaction <a href="https://stellar.expert/explorer/testnet/tx/${esc(send.hash)}">${esc(send.hash.slice(0, 12))}…</a></div>`;
         refresh();
         return;
       }
@@ -272,7 +277,7 @@ async function submit(out, method, args) {
       "</span></div>";
   } catch (e) {
     out.innerHTML =
-      "<div class='banner bad'><strong>Failed — nothing confirmed:</strong> " +
+      "<div class='banner bad'><strong>Couldn’t confirm this transaction.</strong> " +
       esc(e.message) +
       "</div>";
   }
@@ -297,6 +302,16 @@ function total() {
   } catch {
     $("c-total").textContent = "—";
   }
+  for (const el of document.querySelectorAll(".amt-label")) {
+    const note = el.querySelector(".estimate-note");
+    const value = el.querySelector("input").value.trim();
+    if (/^\d{1,12}(?:\.\d{1,7})?$/.test(value)) note.dataset.xlm = value;
+    else {
+      delete note.dataset.xlm;
+      note.textContent = "";
+    }
+  }
+  $("estimate-label").hidden = $("milestones").childElementCount === 1;
   if (window.showEstimate) window.showEstimate();
   $("add-ms").hidden = $("milestones").childElementCount >= 10;
   $("c-out").replaceChildren();
@@ -314,7 +329,7 @@ function addMs() {
   const d = document.createElement("div");
   d.className = "ms-group";
   d.innerHTML = `<div class="ms-heading"><strong></strong><button type="button">Remove</button></div>
- <div class="two"><label class="amt-label">Amount (XLM)<input class="ms-amt" inputmode="decimal" value="1"></label>
+ <div class="two"><label class="amt-label">Amount (XLM)<input class="ms-amt" inputmode="decimal" value="1"><span class="estimate-note"></span></label>
  <label>Days to submit proof<input class="ms-days" type="number" min="1" value="7"></label></div>
  <label>How did you agree on the file?<select class="ms-mode">
  <option value="outer">I reviewed a preview</option>
@@ -413,7 +428,7 @@ $("review").onclick = async () => {
       const units = fmt(amount).replace(/\.?0+$/, "");
       const source = isFile ? file.name : isText ? "Exact text" : "Worker’s file commitment";
       rows.push(`<div class="review-item">
-       <strong>${units} XLM</strong><span class="estimate-note" data-xlm="${units}"></span>
+       ${$("milestones").childElementCount > 1 ? `<strong>${units} XLM</strong><span class="estimate-note" data-xlm="${units}"></span>` : ""}
        <div>${esc(source)} · Due ${date.toISOString().slice(0, 19).replace("T", " ")} UTC</div>
        <details><summary>Proof details</summary>${isText ? "<pre>" + esc(value) + "</pre>" : ""}
        File commitment <code>${hex(commitment)}</code></details></div>`);
@@ -544,7 +559,7 @@ async function refresh() {
   if ($("refresh").disabled) return;
   $("refresh").disabled = true;
   const out = $("explorer");
-  out.innerHTML = "<p class='mut'>Fetching from testnet RPC…</p>";
+  out.innerHTML = "<p class='mut'>Checking payments and receipts on Stellar testnet…</p>";
   try {
     const account = await readWithRetry(() => server.getAccount(READ_SOURCE));
     const callView = (method, ...args) => readContract(server, CONTRACT, account, method, ...args);
@@ -552,8 +567,8 @@ async function refresh() {
       rc = Number(await callView("receipt_count"));
     if (lc > 10000 || rc > 10000) throw Error("Too many entries to verify in browser.");
     const head = hex(await callView("head_hash"));
-    let rows = "",
-      prev = new Uint8Array(32),
+    const events = [];
+    let prev = new Uint8Array(32),
       chainOk = true;
     const KIND = { Checkpoint: 0, Proof: 1, Dispute: 2, Resolution: 3, Timeout: 4 };
     const latches = [];
@@ -593,26 +608,45 @@ async function refresh() {
       )
         chainOk = false;
       prev = new Uint8Array(r.receipt_hash);
-      rows += `<tr><td>${i}</td><td>${norm(r.kind) === "Proof" ? `<a href="../ui/?receipt=${i}">Proof #${i} ↗</a>` : esc(norm(r.kind))}</td><td>escrow ${esc(r.latch_id)}${r.milestone_index == null ? "" : " · ms " + esc(r.milestone_index)}</td><td class="mono">${esc(hex(r.receipt_hash).slice(0, 12))}…</td></tr>`;
+      events.push({ index: i, job: r.latch_id, kind: norm(r.kind), time: r.timestamp });
     }
     if (hex(prev) !== head) chainOk = false;
+    const rows = events
+      .reverse()
+      .map(({ index, job, kind, time }) => {
+        const label = esc(receiptEvent(kind));
+        const subject =
+          chainOk && kind === "Proof" ? `<a href="../ui/?receipt=${index}">${label} ↗</a>` : label;
+        return `<li>${subject}<small>Job ${esc(job)} · Receipt #${index} · ${esc(new Date(Number(time) * 1000).toUTCString())}</small></li>`;
+      })
+      .join("");
     let latchRows = "";
     for (let i = 0; i < lc; i++) {
       const l = latches[i];
       const ms = l.milestones
-        .map(
-          (m, j) =>
-            `ms${j}: ${String(l.token) === NATIVE_SAC ? fmt(m.amount) + " XLM" : esc(String(m.amount)) + " raw units · " + esc(String(l.token))} — <strong>${esc(norm(m.status))}</strong>`,
-        )
-        .join("<br>");
-      latchRows += `<tr><td><strong>${i}</strong></td><td class="mono">${esc(String(l.funder).slice(0, 6))}… → ${esc(String(l.worker).slice(0, 6))}…</td><td>${ms}</td></tr>`;
+        .map((m, j) => {
+          const units = fmt(m.amount).replace(/\.?0+$/, "");
+          const amount =
+            String(l.token) === NATIVE_SAC
+              ? `${units} XLM<span class="estimate-note" data-xlm="${units}"></span>`
+              : esc(String(m.amount)) + " raw units · " + esc(String(l.token));
+          return `<div class="activity-row"><div>${l.milestones.length > 1 ? "Milestone " + j + " · " : ""}${amount}</div>
+        <strong>${esc(paymentStatus(norm(m.status), m.deadline))}</strong></div>`;
+        })
+        .join("");
+      latchRows =
+        `<article class="activity-job"><div>Job ${i} · <span class="mono">${esc(String(l.funder).slice(0, 6))}… → ${esc(String(l.worker).slice(0, 6))}…</span></div>${ms}</article>` +
+        latchRows;
     }
-    out.innerHTML = `<div class="banner ${chainOk ? "" : "bad"}"><strong>${chainOk ? "Chain integrity verified" : "CHAIN MISMATCH"}</strong> — ${rc} receipt(s), head <span class="mono">${esc(head.slice(0, 12))}…${esc(head.slice(-4))}</span>, ${lc} escrow(s).</div>
- <h3>Escrows</h3><table><tr><th>ID</th><th>Funder → worker</th><th>Milestones</th></tr>${latchRows}</table>
- <h3>Receipts</h3><table><tr><th>#</th><th>Kind</th><th>Scope</th><th>Hash</th></tr>${rows}</table>`;
+    out.innerHTML = `<div class="banner ${chainOk ? "ok" : "bad"}"><strong>${chainOk ? "Chain integrity verified" : "Receipt chain mismatch"}</strong> · ${rc} receipts · ${lc} jobs</div>
+    <h3>Payments</h3><small>CoinGecko · <span data-rate></span>. Test XLM has no cash value.</small>${latchRows}
+    <h3>Latest activity</h3><ol class="events">${rows}</ol><details><summary>Technical details</summary><p>Chain head <code>${esc(head)}</code></p><a class="inline" href="../ui/">Inspect all receipts ↗</a></details>`;
+    showEstimate();
   } catch (e) {
     out.innerHTML =
-      "<div class='banner bad'><strong>Fetch failed:</strong> " + esc(e.message) + "</div>";
+      "<div class='banner bad'><strong>Couldn’t load payments.</strong> " +
+      esc(e.message) +
+      "</div>";
   } finally {
     $("refresh").disabled = false;
   }

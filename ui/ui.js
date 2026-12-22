@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id);
-const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
-const normEnum = (v) => (Array.isArray(v) ? v[0] : v && typeof v === "object" && "tag" in v ? v.tag : v);
+const hex = (bytes) =>
+  [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+const normEnum = (v) =>
+  Array.isArray(v) ? v[0] : v && typeof v === "object" && "tag" in v ? v.tag : v;
 // Everything interpolated into innerHTML below is RPC- or user-supplied; escape it.
 const esc = (v) =>
   String(v).replace(
@@ -24,10 +26,6 @@ const fmtTime = (ts) => {
 };
 // Option<T> via scValToNative: value, or null/undefined when None.
 const optVal = (v) => (v === null || v === undefined ? null : v);
-const shortAddr = (a) => {
-  const s = String(a);
-  return s.length > 13 ? s.slice(0, 6) + "…" + s.slice(-4) : s;
-};
 const latchLetter = (i) => (i < 26 ? String.fromCharCode(65 + i) : "#" + i);
 const tokenUnit = (t) => (String(t) === NATIVE_SAC ? "XLM" : "token units");
 
@@ -39,23 +37,52 @@ async function sha256Text(text) {
   return sha256Hex(new TextEncoder().encode(text));
 }
 
+function paymentAmount(amount, token) {
+  const units = fmtAmount(amount).replace(/\.?0+$/, "");
+  return (
+    esc(units) +
+    " " +
+    esc(tokenUnit(token)) +
+    (String(token) === NATIVE_SAC ? `<span class="estimate-note" data-xlm="${units}"></span>` : "")
+  );
+}
+
+function previewQuote() {
+  const value = $("c-amount").value.trim();
+  const show = $("c-token").value.trim() === NATIVE_SAC && /^\d{1,12}(?:\.\d{1,7})?$/.test(value);
+  $("preview-rate").hidden = !show;
+  if (show) $("preview-estimate").dataset.xlm = value;
+  else {
+    delete $("preview-estimate").dataset.xlm;
+    $("preview-estimate").textContent = "";
+  }
+  showEstimate();
+}
+$("c-token").addEventListener("input", previewQuote);
+$("c-amount").addEventListener("input", previewQuote);
+previewQuote();
+
 async function verify() {
   const out = $("out");
   const btn = $("verify");
   btn.disabled = true;
   document.querySelectorAll("#settings input").forEach((input) => (input.disabled = true));
-  out.innerHTML = "<p class='muted'>Fetching contract state from testnet RPC…</p>";
+  out.innerHTML = "<p class='muted'>Checking payments and receipts on Stellar testnet…</p>";
   try {
     const server = new StellarSdk.rpc.Server($("rpc").value.trim());
     const contractId = $("contract").value.trim();
     const source = $("source").value.trim();
     const u64 = (n) => StellarSdk.nativeToScVal(BigInt(n), { type: "u64" });
 
-    if (!/^C[A-Z2-7]{55}$/.test(contractId)) throw new Error("contract ID must be a 56-char C… strkey");
-    if (!/^G[A-Z2-7]{55}$/.test(source)) throw new Error("source must be a 56-char G… account strkey");
+    if (!/^C[A-Z2-7]{55}$/.test(contractId))
+      throw new Error("contract ID must be a 56-char C… strkey");
+    if (!/^G[A-Z2-7]{55}$/.test(source))
+      throw new Error("source must be a 56-char G… account strkey");
     const account = await readWithRetry(() => server.getAccount(source));
     const latchCountBig = BigInt(await readContract(server, contractId, account, "latch_count"));
-    const receiptCountBig = BigInt(await readContract(server, contractId, account, "receipt_count"));
+    const receiptCountBig = BigInt(
+      await readContract(server, contractId, account, "receipt_count"),
+    );
     if (latchCountBig > MAX_ENTRIES || receiptCountBig > MAX_ENTRIES)
       throw new Error(
         `counts too large to verify in-browser (latches=${latchCountBig}, receipts=${receiptCountBig}, cap ${MAX_ENTRIES})`,
@@ -88,7 +115,7 @@ async function verify() {
     for (let pos = 0; pos < receipts.length; pos++) {
       const r = receipts[pos];
       if (!r) {
-        problems.push(`receipt ${pos}: missing/archived entry`);
+        problems.push(`receipt ${pos}: Unavailable or archived entry`);
         continue;
       }
       if (BigInt(r.index) !== BigInt(pos))
@@ -96,7 +123,8 @@ async function verify() {
       if (BigInt(r.latch_id) >= latchCountBig)
         problems.push(`receipt ${pos}: latch_id ${r.latch_id} out of range`);
       const kind = normEnum(r.kind);
-      if (!(kind in KIND_BYTES)) problems.push(`receipt ${pos}: unknown kind ${JSON.stringify(kind)}`);
+      if (!(kind in KIND_BYTES))
+        problems.push(`receipt ${pos}: unknown kind ${JSON.stringify(kind)}`);
       const milestoneIndex = optVal(r.milestone_index);
       const workerBps = optVal(r.worker_bps);
       if (kind === "Checkpoint" && milestoneIndex !== null)
@@ -132,15 +160,18 @@ async function verify() {
       if (kind === "Proof" && milestoneIndex !== null) {
         const latch = latches[Number(r.latch_id)];
         const milestone = latch && latch.milestones[Number(milestoneIndex)];
-        if (!milestone || (await sha256Hex(new Uint8Array(r.hash))) !== hex(milestone.proof_commitment))
+        if (
+          !milestone ||
+          (await sha256Hex(new Uint8Array(r.hash))) !== hex(milestone.proof_commitment)
+        )
           problems.push(
             `receipt ${r.index}: SHA-256(reveal) differs from latch ${r.latch_id} milestone ${milestoneIndex} commitment`,
           );
       }
       prev = receiptHash;
       chainNodes.push(`<div class="node"><div class="diamond ${esc(kind)}"></div>
-        <div class="kind">${esc(String(kind).toLowerCase())}</div>
-        <div class="who">latch ${esc(latchLetter(Number(r.latch_id)))}${milestoneIndex === null ? "" : " · ms " + esc(milestoneIndex)}</div></div>`);
+        <div class="kind">${esc(receiptEvent(kind))}</div>
+        <div class="who">Job ${esc(r.latch_id)} · #${pos}</div></div>`);
       rows.push(`<tr><td>${esc(r.index)}</td><td>${esc(r.latch_id)}</td><td>${kind === "Proof" && contractId === DEMO_CONTRACT ? `<a href="?receipt=${pos}">Proof ↗</a>` : esc(kind)}</td>
         <td>${milestoneIndex === null ? "—" : esc(milestoneIndex)}</td>
         <td>${workerBps === null ? "—" : esc(workerBps)}</td>
@@ -149,10 +180,12 @@ async function verify() {
     }
     if (prev !== head)
       problems.push(
-        receiptCount === 0 ? "head_hash != zero hash for empty chain" : "head_hash != last receipt_hash",
+        receiptCount === 0
+          ? "head_hash != zero hash for empty chain"
+          : "head_hash != last receipt_hash",
       );
     latches.forEach((l, i) => {
-      if (!l) problems.push(`latch ${i}: missing/archived entry`);
+      if (!l) problems.push(`latch ${i}: Unavailable or archived entry`);
     });
     // For the recorded demo contract, also assert the advertised outcome,
     // not just chain integrity.
@@ -185,7 +218,8 @@ async function verify() {
       if (
         mst(3, 0) !== "Released" ||
         !latches[3]?.terms_hash ||
-        hex(latches[3].terms_hash) !== "124f0b6fa3b0a9539521f919fe8967cb400389128eed4fdabe13b16aaa720b7e"
+        hex(latches[3].terms_hash) !==
+          "124f0b6fa3b0a9539521f919fe8967cb400389128eed4fdabe13b16aaa720b7e"
       )
         problems.push("Recorded agent job has unexpected terms or status.");
       const DEMO_HEAD = "40eac454ff1654164e3aad5bc0338cff5a73d638409c8e943474f407cffc889b";
@@ -211,11 +245,11 @@ async function verify() {
         };
         selected = hex(proof.hash);
         feature = `<article id="proof-link">
-          <div class="eyebrow"><img src="assets/mark.svg" width="26" alt="">Proof #${requested}　/　Latch ${esc(latchLetter(Number(proof.latch_id)))} · Milestone ${esc(proof.milestone_index)}</div>
-          <h3>${esc(fmtAmount(milestone.amount).replace(/\.?0+$/, ""))} ${esc(tokenUnit(latch.token))} · ${esc(normEnum(milestone.status))}</h3>
-          <p>SHA-256 of this reveal matches the milestone commitment.</p>
-          <code>${selected}</code>
-          <p>Payment and file delivery are separate checks. Compare the received file locally.</p>
+          <div class="eyebrow"><img src="assets/mark.svg?v=c6-release" width="26" alt="">Proof #${requested}　/　Job ${esc(proof.latch_id)} · Milestone ${esc(proof.milestone_index)}</div>
+          <h3>${esc(paymentStatus(normEnum(milestone.status), milestone.deadline))}</h3>
+          <div class="proof-value">${paymentAmount(milestone.amount, latch.token)}</div>
+          <p>Proof matches agreement. Check the file you received separately on your device.</p>
+          <details><summary>Proof details</summary><code>${selected}</code></details>
           <div class="links"><button id="compare" type="button">Check my file ↗</button>
           ${releases[requested] ? `<a href="https://stellar.expert/explorer/testnet/tx/${releases[requested]}">Release transaction ↗</a>` : ""}
           ${requested === "5" ? '<a href="../examples/agent/export.csv" download>Sample CSV ↓</a>' : ""}
@@ -226,7 +260,7 @@ async function verify() {
     const latchCards = latches
       .map((l, i) => {
         if (!l)
-          return `<div class="latch"><h3>Latch ${esc(latchLetter(i))} (id ${i})</h3><p class="muted">missing/archived</p></div>`;
+          return `<div class="latch"><h3>Job ${i}</h3><p class="muted">Unavailable or archived</p></div>`;
         const total = l.milestones.reduce((acc, m) => acc + BigInt(m.amount), 0n);
         const arbiter = optVal(l.arbiter);
         const headline =
@@ -238,21 +272,29 @@ async function verify() {
         const msRows = l.milestones
           .map((m, mi) => {
             const st = normEnum(m.status);
-            return `<div class="ms"><span>Milestone ${mi} · ${esc(fmtAmount(m.amount))} ${esc(tokenUnit(l.token))}</span>
-          <span class="status ${esc(st)}">${esc(st)}</span></div>
-          <div class="meta">commitment <code>${esc(hex(m.proof_commitment).slice(0, 16))}…</code> · deadline ${esc(fmtTime(m.deadline))}${m.resolve_by == null ? "" : " · referee cutoff " + esc(fmtTime(m.resolve_by))}</div>`;
+            return `<div class="ms">Milestone ${mi} · ${esc(paymentStatus(st, m.deadline))}
+          <span>${paymentAmount(m.amount, l.token)}</span></div>
+          <div class="meta">Deadline ${esc(fmtTime(m.deadline))}
+          ${m.resolve_by == null ? "" : " · referee cutoff " + esc(fmtTime(m.resolve_by))}
+          <br>Commitment <code>${esc(hex(m.proof_commitment))}</code></div>`;
           })
           .join("");
-        return `<div class="latch ${esc(headline)}">
-        <h3>Latch ${esc(latchLetter(i))} — ${esc(headline)} <span class="muted">(id ${i})</span></h3>
-        <div class="total">${esc(fmtAmount(total))} ${esc(tokenUnit(l.token))}</div>
-        <div class="meta">${headline === "Released" ? "paid to the worker" : headline === "Refunded" ? "returned to the funder" : headline === "Resolved" ? "split between worker and payer" : "settles per milestone below"}</div>
+        const proofs =
+          problems.length || contractId !== DEMO_CONTRACT
+            ? []
+            : receipts.filter((r) => Number(r.latch_id) === i && normEnum(r.kind) === "Proof");
+        return `<article class="latch ${esc(headline)}">
+        <div class="eyebrow">Job ${i} ${contractId === DEMO_CONTRACT && i < 4 ? " · Example " + esc(latchLetter(i)) : ""}</div>
+        <h3>${esc(paymentStatus(headline, l.milestones[0]?.deadline))}</h3>
+        <div class="total">${paymentAmount(total, l.token)}</div>
+        ${proofs.map((r) => `<a class="proof-action" href="?receipt=${esc(r.index)}">View proof #${esc(r.index)} ↗</a>`).join("")}
+        <details><summary>Payment details</summary>
         ${msRows}
         ${l.terms_hash ? `<div class="meta">Terms fingerprint <code>${hex(l.terms_hash)}</code></div>` : ""}
-        <div class="meta">funder <code title="${esc(l.funder)}">${esc(shortAddr(l.funder))}</code> ·
-        worker <code title="${esc(l.worker)}">${esc(shortAddr(l.worker))}</code> ·
-        arbiter ${arbiter === null ? "none" : `<code title="${esc(arbiter)}">${esc(shortAddr(arbiter))}</code>`} ·
-        checkpoints ${esc(l.checkpoint_count)}</div></div>`;
+        <div class="meta">Payer <code>${esc(l.funder)}</code><br>
+        Worker <code>${esc(l.worker)}</code><br>
+        Referee ${arbiter === null ? "none" : `<code>${esc(arbiter)}</code>`} ·
+        Checkpoints ${esc(l.checkpoint_count)}</div></details></article>`;
       })
       .join("");
 
@@ -263,20 +305,24 @@ async function verify() {
             ? "<strong>Verification FAILED:</strong><ul>" +
               problems.map((p) => `<li>${esc(p)}</li>`).join("") +
               "</ul>"
-            : `<strong>PASS — Chain integrity verified:</strong> ${receiptCount} receipt(s), every link and hash recomputes, head matches${contractId === DEMO_CONTRACT ? ", and latch A milestones Released/Released, latch B Refunded, latch C Resolved and agent job D Released" : ""}.`
+            : `<strong>PASS · ${receiptCount} receipts verified.</strong> Every link matches the public record on Stellar testnet.`
         }
-        <br>Head hash: <code>${esc(head)}</code> <button type="button" class="copybtn" id="copy-head" aria-label="Copy chain head hash">Copy</button>
+        <details><summary>Verification details</summary>Chain head <code>${esc(head)}</code> <button type="button" class="copybtn" id="copy-head" aria-label="Copy chain head hash">Copy</button></details>
       </div>
       ${feature}
-      <h3 id="explorer" style="margin:24px 0 4px">Latch explorer (${latchCount})</h3>
+      <h3 id="explorer">Payments (${latchCount})</h3>
+      <p class="rates-caption">XLM estimates from <a href="https://www.coingecko.com/en/coins/stellar">CoinGecko</a> · <span data-rate></span>. Test XLM has no cash value.</p>
       <div class="latches">${latchCards}</div>
-      <h3 id="receipts" style="margin:24px 0 4px">Receipt chain (${receiptCount})</h3>
+      <h3 id="receipts">Receipt history</h3>
       <div class="chain">${chainNodes.join("")}</div>
+      <details><summary>Technical receipt data</summary>
       <div class="tablewrap"><table><caption>Receipts</caption>
       <tr><th scope="col">#</th><th scope="col">latch</th><th scope="col">kind</th><th scope="col">milestone</th><th scope="col">worker bps</th><th scope="col">submitted hash</th><th scope="col">receipt hash</th><th scope="col">time</th></tr>
-      ${rows.join("")}</table></div>`;
+      ${rows.join("")}</table></div></details>`;
+    showEstimate();
     if (selected) {
-      if (!location.hash && window.scrollY < 16) $("proof-link").scrollIntoView({ block: "center" });
+      if (!location.hash && window.scrollY < 16)
+        $("proof-link").scrollIntoView({ block: "center" });
       $("compare").onclick = () => {
         $("expected").value = selected;
         $("comparison").replaceChildren();
@@ -304,7 +350,7 @@ async function verify() {
           copyBtn.textContent = "Copied";
         });
   } catch (e) {
-    out.innerHTML = `<div class="banner bad"><strong>Error (nothing verified):</strong> ${esc(e.message)}</div>`;
+    out.innerHTML = `<div class="banner bad"><strong>Couldn’t verify the record.</strong> ${esc(e.message)}</div>`;
   } finally {
     btn.disabled = false;
     document.querySelectorAll("#settings input").forEach((input) => (input.disabled = false));
@@ -324,7 +370,8 @@ $("c-build").onclick = async () => {
   const out = $("c-out");
   try {
     const worker = $("c-worker").value.trim();
-    if (!/^G[A-Z2-7]{55}$/.test(worker)) throw new Error("worker must be a 56-char G… account strkey");
+    if (!/^G[A-Z2-7]{55}$/.test(worker))
+      throw new Error("worker must be a 56-char G… account strkey");
     const token = $("c-token").value.trim();
     if (!/^C[A-Z2-7]{55}$/.test(token)) throw new Error("token must be a 56-char C… SAC strkey");
     const stroops = parseXlmToStroops($("c-amount").value);
@@ -371,13 +418,15 @@ $("p-build").onclick = async () => {
   btn.disabled = true;
   try {
     const worker = $("p-worker").value.trim();
-    if (!/^G[A-Z2-7]{55}$/.test(worker)) throw new Error("worker must be a 56-char G… account strkey");
+    if (!/^G[A-Z2-7]{55}$/.test(worker))
+      throw new Error("worker must be a 56-char G… account strkey");
     const latchId = BigInt($("p-latch").value.trim());
     const milestone = Number($("p-milestone").value.trim());
     if (latchId < 0n || !Number.isInteger(milestone) || milestone < 0)
       throw new Error("latch ID and milestone index must be non-negative integers");
     const contractId = $("contract").value.trim();
-    if (!/^C[A-Z2-7]{55}$/.test(contractId)) throw new Error("contract ID must be a 56-char C… strkey");
+    if (!/^C[A-Z2-7]{55}$/.test(contractId))
+      throw new Error("contract ID must be a 56-char C… strkey");
     const proofHashHex = await sha256Text($("p-deliverable").value);
     const proofHash = Uint8Array.from(proofHashHex.match(/../g).map((h) => parseInt(h, 16)));
     const server = new StellarSdk.rpc.Server($("rpc").value.trim());
@@ -410,7 +459,7 @@ $("p-build").onclick = async () => {
 };
 
 $("settings").oninput = () => {
-  $("out").textContent = "Settings changed. Fetch the new state to verify it.";
+  $("out").textContent = "Settings changed. Choose Check again to verify this record.";
 };
 
 function openFileCheck() {

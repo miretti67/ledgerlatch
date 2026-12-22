@@ -896,3 +896,155 @@ main h1[tabindex]:focus {
     font-size: 14px;
   }
 }
+#agreement {
+  border-top-left-radius: 0;
+}
+.activity-job,
+.latch {
+  background: #edece5;
+  border-radius: 17px;
+  padding: 22px;
+  border: 0;
+}
+.activity-job {
+  margin-top: 12px;
+}
+.activity-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.activity-row strong {
+  font-size: 15px;
+  font-weight: 570;
+}
+.events {
+  list-style: none;
+  padding: 0;
+}
+.events li {
+  padding: 15px 0;
+  border-bottom: 1px solid #c6c9c1;
+}
+.events a,
+.proof-action,
+.rates-caption a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.events small {
+  display: block;
+  margin-top: 5px;
+}
+#out .latches {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.latch h3 {
+  margin-top: 10px;
+  font-size: clamp(22px, 2vw, 30px);
+}
+.latch .total {
+  margin-top: 13px;
+}
+#out details,
+#explorer details {
+  margin-top: 18px;
+  border-color: #c6c9c1;
+  padding-top: 14px;
+}
+#out summary,
+#explorer summary {
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+#out .banner details,
+#out #proof-link details {
+  margin-top: 8px;
+  border: 0;
+  padding-top: 4px;
+}
+#out .banner summary,
+#out #proof-link summary {
+  font-size: 14px;
+  justify-content: start;
+  gap: 14px;
+}
+.latch .meta code,
+#summary-body code {
+  font-size: 13px;
+  white-space: normal;
+}
+.proof-action {
+  display: inline-block;
+  margin: 12px 20px 5px 0;
+  font-size: 15px;
+  font-weight: 540;
+}
+#proof-link {
+  background: var(--surface);
+}
+#proof-link h3 {
+  font-size: clamp(30px, 3vw, 50px);
+  margin-bottom: 12px;
+}
+#proof-link .estimate-note {
+  color: #dedfd9;
+}
+.proof-value {
+  font-size: 24px;
+  margin-bottom: 18px;
+}
+#proof-link :focus-visible {
+  outline-color: #a6ccff;
+}
+#out h3#explorer,
+#out h3#receipts {
+  margin: 38px 0 12px;
+}
+#out .rates-caption {
+  font-size: 14px;
+  margin: 14px 0 22px;
+  max-width: none;
+}
+#out .kind {
+  text-transform: none;
+  font-weight: 540;
+  padding-right: 14px;
+}
+#out .chain {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+}
+#out .chain > div {
+  border-color: #999b95;
+  min-width: 0;
+}
+#out .who {
+  color: #55584f;
+}
+#out .tablewrap {
+  margin-top: 18px;
+}
+@media (max-width: 780px) {
+  #out .latches {
+    grid-template-columns: 1fr;
+  }
+  #out .chain {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #out .kind {
+    font-size: 14px;
+    padding: 0;
+  }
+  .latch {
+    padding: 18px;
+  }
+  .activity-job {
+    padding: 15px;
+  }
+}

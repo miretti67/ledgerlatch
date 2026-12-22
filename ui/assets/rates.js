@@ -16,7 +16,8 @@ let rates = {
 let historical = true;
 const params = new URLSearchParams(location.search);
 const localSelect = document.getElementById("local");
-for (const code of currencies) localSelect?.add(new Option(code, code));
+for (const code of currencies)
+  localSelect?.add(new Option(code === "NGN" ? "+ Currency" : code, code));
 if (localSelect && currencies.includes(params.get("currency")))
   localSelect.value = params.get("currency");
 function quoteTime() {
