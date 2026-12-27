@@ -376,14 +376,15 @@ $("c-build").onclick = async () => {
     if (!/^C[A-Z2-7]{55}$/.test(token)) throw new Error("token must be a 56-char C… SAC strkey");
     const stroops = parseXlmToStroops($("c-amount").value);
     if (stroops <= 0n) throw new Error("amount must be positive");
-    const days = Number($("c-days").value);
-    if (!Number.isFinite(days) || days <= 0) throw new Error("deadline days must be positive");
+    const seconds = Math.round(Number($("c-days").value) * 86400);
+    if (!Number.isSafeInteger(seconds) || seconds < 1)
+      throw new Error("Choose a deadline at least one second in the future.");
     const inner = await crypto.subtle.digest(
       "SHA-256",
       new TextEncoder().encode($("c-deliverable").value),
     );
     const commitment = await sha256Hex(inner);
-    const deadline = Math.floor(Date.now() / 1000) + Math.round(days * 86400);
+    const deadline = Math.floor(Date.now() / 1000) + seconds;
     const preview = {
       unsigned_preview_only: true,
       network: "Stellar testnet",
@@ -420,10 +421,14 @@ $("p-build").onclick = async () => {
     const worker = $("p-worker").value.trim();
     if (!/^G[A-Z2-7]{55}$/.test(worker))
       throw new Error("worker must be a 56-char G… account strkey");
-    const latchId = BigInt($("p-latch").value.trim());
-    const milestone = Number($("p-milestone").value.trim());
-    if (latchId < 0n || !Number.isInteger(milestone) || milestone < 0)
-      throw new Error("latch ID and milestone index must be non-negative integers");
+    const job = $("p-latch").value.trim();
+    const index = $("p-milestone").value.trim();
+    if (!/^\d+$/.test(job) || BigInt(job) > 18446744073709551615n)
+      throw new Error("Enter a valid job ID.");
+    if (!/^\d+$/.test(index) || Number(index) > 9)
+      throw new Error("Milestone index must be 0–9.");
+    const latchId = BigInt(job);
+    const milestone = Number(index);
     const contractId = $("contract").value.trim();
     if (!/^C[A-Z2-7]{55}$/.test(contractId))
       throw new Error("contract ID must be a 56-char C… strkey");
